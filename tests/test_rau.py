@@ -18,7 +18,8 @@ from rau import (value, canonicalize, normalize, reg_mul_norm, gcd,
                  frac_add, frac_sub, frac_mul, frac_div, frac_eq,
                  frac_add_lazy, frac_sub_lazy, frac_mul_lazy, frac_div_lazy,
                  frac_add_opt, frac_sub_opt, frac_mul_opt, frac_div_opt,
-                 from_int, from_ratio, from_ratio_reduced, as_ratio, to_ratio)
+                 from_int, from_ratio, from_ratio_reduced, as_ratio, to_ratio,
+                 simplest_between, decimal_to_ratio, from_decimal)
 
 SEED = 20260713
 
@@ -246,6 +247,61 @@ class Helpers(unittest.TestCase):
     def test_from_int_round_trip(self):
         for n in (-2 ** 100, -7, 0, 1, 2, 3, 2 ** 100):
             self.assertEqual(value(from_int(n)), n)
+
+
+class DecimalInput(unittest.TestCase):
+    def test_examples(self):
+        for text, want in (("0.16666", (1, 6)), ("0.166667", (1, 6)),
+                           ("0,3333", (1, 3)), ("0.33", (1, 3)),
+                           ("-0.6667", (-2, 3)), ("0.142857", (1, 7)),
+                           ("0.3", (3, 10)), ("0.2", (1, 5)), ("0.1", (1, 10)),
+                           ("3.14159", (314159, 100000)), ("1.4142", (7071, 5000)),
+                           (".5", (1, 2)), ("0.000", (0, 1)), ("2.0", (2, 1)),
+                           ("12.125", (97, 8)), ("42", (42, 1)), ("-7", (-7, 1))):
+            self.assertEqual(decimal_to_ratio(text), want, text)
+            self.assertEqual(to_ratio(from_decimal(text)), want, text)
+
+    def test_rounded_and_truncated_digits_recover_the_fraction(self):
+        # q*q <= 10**(d-1) holds for every q <= 31 at d = 4, 6, 9
+        for d in (4, 6, 9):
+            D = 10 ** d
+            for q in range(1, 32):
+                for p in range(-2 * q, 2 * q + 1):
+                    want = Fraction(p, q).as_integer_ratio()
+                    for digits in (abs(p) * D // q, (2 * abs(p) * D + q) // (2 * q)):
+                        text = "%s%d.%0*d" % ("-" if p < 0 else "", digits // D, d, digits % D)
+                        self.assertEqual(decimal_to_ratio(text), want, text)
+                        exact = Fraction(-digits if p < 0 else digits, D)
+                        self.assertEqual(decimal_to_ratio(text, nearest=False),
+                                         exact.as_integer_ratio(), text)
+
+    def test_simplest_between_is_minimal(self):
+        rng = random.Random(SEED + 5)
+        for _ in range(300):
+            ld, hd = rng.randint(1, 60), rng.randint(1, 60)
+            lo, hi = sorted((Fraction(rng.randint(0, 200), ld), Fraction(rng.randint(0, 200), hd)))
+            if lo == hi:
+                continue
+            p, q = simplest_between(lo.numerator, lo.denominator, hi.numerator, hi.denominator)
+            self.assertTrue(lo < Fraction(p, q) < hi)
+            self.assertEqual(Fraction(p, q).denominator, q)
+            for k in range(1, q):                  # no smaller denominator fits
+                self.assertFalse((lo * k).__floor__() + 1 < hi * k, (lo, hi, k))
+
+    def test_long_input_does_not_recurse(self):
+        text = "0." + "142857" * 400
+        self.assertEqual(decimal_to_ratio(text), (1, 7))
+
+    def test_rejects_floats_and_garbage(self):
+        with self.assertRaises(TypeError):
+            decimal_to_ratio(0.5)
+        for bad in ("", "-", ".", "1.", "1.2.3", "1e5", "abc", "--1", "1/3"):
+            with self.assertRaises(ValueError):
+                decimal_to_ratio(bad)
+
+    def test_arithmetic_on_decimals(self):
+        r = frac_add(from_decimal("0.333333"), from_decimal("0.166667"))
+        self.assertEqual(to_ratio(r), (1, 2))
 
 
 def from_int_pair(n):

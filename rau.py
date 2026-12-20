@@ -225,6 +225,79 @@ def to_ratio(X):
     P, Q = reduce_fraction(X[0], X[1])
     return value(P), value(Q)
 
+# ---- decimal input -------------------------------------------------------
+# A register fraction is built from integers, so a decimal such as
+# "0.166667" (typically the printed result of an earlier computation) has
+# to be read as a ratio of integers before it enters the arithmetic.  This
+# is a reading of the input and not part of the register formalism.  The
+# decimal is taken as a *string*: no floating-point value is ever formed.
+
+def simplest_between(ln, ld, hn, hd):
+    """The fraction of least denominator strictly between ln/ld and hn/hd.
+
+    Requires 0 <= ln/ld < hn/hd.  Continued-fraction (Stern-Brocot)
+    descent: an integer inside the interval wins; otherwise the integer
+    part is common to both ends and the search continues on the
+    reciprocals of the two remainders.  Returns (p, q) in lowest terms.
+    """
+    parts = []
+    while True:
+        fl = ln // ld
+        if (fl + 1) * hd < hn:                # an integer lies inside
+            p, q = fl + 1, 1
+            break
+        r1, r2 = ln - fl * ld, hn - fl * hd   # lo = fl + r1/ld, hi = fl + r2/hd
+        if r1 == 0:                           # lo is an integer: fl + 1/t
+            t = hd // r2 + 1
+            p, q = fl * t + 1, t
+            break
+        parts.append(fl)
+        ln, ld, hn, hd = hd, r2, ld, r1
+    for fl in reversed(parts):
+        p, q = fl * p + q, p
+    return p, q
+
+def decimal_to_ratio(text, nearest=True):
+    """Read a decimal string as a ratio of integers (p, q), q > 0, reduced.
+
+    A decimal with d digits after the point is exactly n / 10**d.  With
+    nearest=False that ratio is returned.  With nearest=True the decimal
+    is taken to be accurate to one unit of its last digit (which covers
+    both rounding and truncation), and the fraction p/q of least
+    denominator in that interval replaces it when  q*q <= 10**(d-1).
+    Under that condition p/q is the only fraction of denominator <= q in
+    the interval, so the digits given do single it out; otherwise the
+    decimal is kept as written.
+
+        "0.166667" -> (1, 6)      "0.3"     -> (3, 10)
+        "0.3333"   -> (1, 3)      "3.14159" -> (314159, 100000)
+
+    The decimal separator may be a point or a comma.
+    """
+    if not isinstance(text, str):
+        raise TypeError("the decimal must be given as a string, not as a float")
+    s = "".join(text.split()).replace(",", ".")
+    neg = s.startswith("-")
+    whole, sep, frac = s.lstrip("+-").partition(".")
+    if (s[:1] in "+-" and s[1:2] in ("+", "-")) or not (whole + frac) \
+            or (sep and not frac) \
+            or not (whole + frac).isascii() or not (whole + frac).isdigit():
+        raise ValueError("not a decimal number: %r" % (text,))
+    d = len(frac)
+    D = 10 ** d
+    n = int(whole + frac)
+    g = _gcd(n, D)
+    p, q = n // g, D // g
+    if nearest and n != 0:
+        sp, sq = simplest_between(n - 1, D, n + 1, D)
+        if sq < q and 10 * sq * sq <= D:
+            p, q = sp, sq
+    return (-p if neg else p), q
+
+def from_decimal(text, nearest=True):
+    """Encode a decimal string as a register fraction; see decimal_to_ratio."""
+    return from_ratio(*decimal_to_ratio(text, nearest))
+
 
 # --------------------------------------------------------------------------
 # Classical rational arithmetic behind a register interface (Section 11.4)
