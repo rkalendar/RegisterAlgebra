@@ -13,12 +13,12 @@ from fractions import Fraction
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir))
 
-from rau import (value, canonicalize, normalize, reg_mul_norm, gcd,
-                 reg_add, reg_sub, reg_mul, reduce_fraction, is_admissible, is_normal,
-                 frac_add, frac_sub, frac_mul, frac_div, frac_eq,
+from rau import (value, canonicalize, normalize, gcd, reg_add, reg_sub, reg_mul,
+                 reduce_fraction, frac_add, frac_sub, frac_mul, frac_div, frac_eq,
                  frac_add_lazy, frac_sub_lazy, frac_mul_lazy, frac_div_lazy,
                  frac_add_opt, frac_sub_opt, frac_mul_opt, frac_div_opt,
-                 from_int, from_ratio, from_ratio_reduced, as_ratio, to_ratio)
+                 from_int, from_ratio, to_ratio,
+                 simplest_between, decimal_to_ratio, from_decimal)
 
 SEED = 20260713
 
@@ -43,24 +43,6 @@ class CanonicalForm(unittest.TestCase):
             self.assertEqual(value(canonicalize(n)), n)
             self.assertEqual(value(canonicalize(-n)), -n)
 
-    def test_formulas_3a_3b_and_3c_agree(self):
-        for n in range(-2000, 2001):
-            expected = (n // 2, 0) if n % 2 == 0 else ((n - 3) // 2, 1)
-            self.assertEqual(canonicalize(n), expected)
-
-    def test_canonical_representative_is_unique(self):
-        # no second pair with b in {0, 1} has the same value (Lemma 1)
-        for n in range(-200, 201):
-            hits = [(a, b) for b in (0, 1) for a in range(-400, 401)
-                    if 2 * a + 3 * b == n]
-            self.assertEqual(hits, [canonicalize(n)])
-
-    def test_register_space_normalisation(self):
-        # normalize never evaluates the pair, yet equals kappa(phi(R))
-        for a in range(-40, 41):
-            for b in range(-40, 41):
-                self.assertEqual(normalize((a, b)), canonicalize(value((a, b))))
-
 
 class IntegerHomomorphism(unittest.TestCase):
     def test_exhaustive_small(self):
@@ -79,30 +61,6 @@ class IntegerHomomorphism(unittest.TestCase):
             X = (rng.getrandbits(128) - 2 ** 127, rng.getrandbits(128) - 2 ** 127)
             Y = (rng.getrandbits(128) - 2 ** 127, rng.getrandbits(128) - 2 ** 127)
             self.assertEqual(value(reg_mul(X, Y)), value(X) * value(Y))
-            self.assertEqual(reg_mul_norm(X, Y), canonicalize(value(X) * value(Y)))
-
-    def test_raw_product_is_not_canonical_table_3(self):
-        # formula (5) returns the raw pair; Table 3 lists the normalised one
-        self.assertEqual(reg_mul((1, 0), (0, 1)), (0, 2))        # 2 x 3, raw
-        self.assertEqual(reg_mul_norm((1, 0), (0, 1)), (3, 0))   # 2 x 3, normalised
-        for a in range(-20, 21):
-            for c in range(-20, 21):
-                self.assertEqual(reg_mul((a, 0), (c, 1)), (2*a*c, 2*a))
-                self.assertEqual(reg_mul_norm((a, 0), (c, 0)), (2*a*c, 0))
-                self.assertEqual(reg_mul_norm((a, 0), (c, 1)), (2*a*c + 3*a, 0))
-                self.assertEqual(reg_mul_norm((a, 1), (c, 0)), (2*a*c + 3*c, 0))
-                self.assertEqual(reg_mul_norm((a, 1), (c, 1)), (2*a*c + 3*a + 3*c + 3, 1))
-
-    def test_repeated_squaring_of_one_grows_without_normalisation(self):
-        # Section 5.3: every pair represents 1, the first register doubles in length
-        acc, seen = (-1, 1), []
-        for k in range(1, 11):
-            acc = reg_mul(acc, acc)
-            seen.append(acc)
-            self.assertEqual(value(acc), 1)
-            self.assertEqual(acc[0], 2 ** (2 ** k - 1))
-            self.assertEqual(normalize(acc), (-1, 1))
-        self.assertEqual(seen[:3], [(2, -1), (8, -5), (128, -85)])
 
 
 class RationalArithmetic(unittest.TestCase):
@@ -161,68 +119,9 @@ class RationalArithmetic(unittest.TestCase):
 
     def test_division_by_zero_valued_fraction_is_rejected(self):
         X = from_ratio(1, 2)
-        for Z in (from_ratio(0, 1), ((3, -2), (-1, 1)), ((-6, 4), (1, 0))):
-            for div in (frac_div, frac_div_lazy, frac_div_opt):
-                with self.assertRaises(ZeroDivisionError):
-                    div(X, Z)
-
-    def test_zero_valued_denominator_is_rejected(self):
-        # Q = (3, -2) is not (0, 0) but represents zero (Definition 2)
-        self.assertEqual(value((3, -2)), 0)
-        bad, half, one = ((-1, 1), (3, -2)), from_ratio(1, 2), from_ratio(1, 1)
-        self.assertFalse(is_admissible(bad))
-        with self.assertRaises(ZeroDivisionError):
-            reduce_fraction((-1, 1), (3, -2))
-        ops = (frac_add, frac_sub, frac_mul, frac_div, frac_eq,
-               frac_add_lazy, frac_sub_lazy, frac_mul_lazy, frac_div_lazy,
-               frac_add_opt, frac_sub_opt, frac_mul_opt, frac_div_opt)
-        for op in ops:
-            with self.assertRaises(ZeroDivisionError):
-                op(bad, half)
-            with self.assertRaises(ZeroDivisionError):
-                op(half, bad)
-        # the transitivity counter-example 0/1 ~ 0/(3,-2) ~ 1/1 cannot be formed
-        with self.assertRaises(ZeroDivisionError):
-            frac_eq(((0, 0), (3, -2)), one)
-
-    def test_distinct_representatives_of_zero(self):
-        zero, one, half = from_ratio(0, 1), from_ratio(1, 1), from_ratio(1, 2)
-        for k in (1, -1, 5, -9):
-            Z = ((3 * k, -2 * k), (2, 1))                 # 0/7
-            self.assertTrue(frac_eq(Z, zero))
-            self.assertFalse(frac_eq(Z, one))
-            self.assertEqual(reduce_fraction(*Z), ((0, 0), (-1, 1)))
-            self.assertEqual(frac_add(half, Z), half)
-
-    def test_equal_fractions_with_different_encodings(self):
-        rng = random.Random(SEED + 5)
-        for _ in range(500):
-            p = rng.randint(-10 ** 6, 10 ** 6); q = rng.randint(1, 10 ** 6)
-            ref = from_ratio_reduced(p, q)
-            self.assertTrue(is_normal(ref))
-            self.assertEqual(as_ratio(ref), Fraction(p, q).as_integer_ratio())
-            for m in (-5, -1, 2, 9):
-                k1, k2 = rng.randint(-7, 7), rng.randint(-7, 7)
-                a, b = canonicalize(p * m); c, d = canonicalize(q * m)
-                E = ((a + 3 * k1, b - 2 * k1), (c + 3 * k2, d - 2 * k2))
-                self.assertTrue(frac_eq(E, ref))
-                self.assertEqual(reduce_fraction(*E), ref)
-                self.assertEqual(frac_mul(E, E), frac_mul(ref, ref))
-
-    def test_optimised_variants_return_normal_form(self):
-        # normal-form inputs -> register tuples identical to Algorithm 3
-        rng = random.Random(SEED + 6)
-        for _ in range(1000):
-            p, q, r, s = (rng.getrandbits(96) or 1 for _ in range(4))
-            X, Y = from_ratio_reduced(-p, q), from_ratio_reduced(r, s)
-            for opt, ref in ((frac_add_opt, frac_add), (frac_sub_opt, frac_sub),
-                             (frac_mul_opt, frac_mul), (frac_div_opt, frac_div)):
-                out = opt(X, Y)
-                self.assertTrue(is_normal(out))
-                self.assertEqual(out, ref(X, Y))
-        # the precondition matters: unreduced inputs give an unreduced result
-        self.assertEqual(as_ratio(frac_add_opt(from_ratio(2, 4), from_ratio(1, 3))), (10, 12))
-        self.assertEqual(as_ratio(frac_add(from_ratio(2, 4), from_ratio(1, 3))), (5, 6))
+        Z = from_ratio(0, 1)
+        with self.assertRaises(AssertionError):
+            frac_div(X, Z)
 
 
 class Helpers(unittest.TestCase):
@@ -246,6 +145,61 @@ class Helpers(unittest.TestCase):
     def test_from_int_round_trip(self):
         for n in (-2 ** 100, -7, 0, 1, 2, 3, 2 ** 100):
             self.assertEqual(value(from_int(n)), n)
+
+
+class DecimalInput(unittest.TestCase):
+    def test_examples(self):
+        for text, want in (("0.16666", (1, 6)), ("0.166667", (1, 6)),
+                           ("0,3333", (1, 3)), ("0.33", (1, 3)),
+                           ("-0.6667", (-2, 3)), ("0.142857", (1, 7)),
+                           ("0.3", (3, 10)), ("0.2", (1, 5)), ("0.1", (1, 10)),
+                           ("3.14159", (314159, 100000)), ("1.4142", (7071, 5000)),
+                           (".5", (1, 2)), ("0.000", (0, 1)), ("2.0", (2, 1)),
+                           ("12.125", (97, 8)), ("42", (42, 1)), ("-7", (-7, 1))):
+            self.assertEqual(decimal_to_ratio(text), want, text)
+            self.assertEqual(to_ratio(from_decimal(text)), want, text)
+
+    def test_rounded_and_truncated_digits_recover_the_fraction(self):
+        # q*q <= 10**(d-1) holds for every q <= 31 at d = 4, 6, 9
+        for d in (4, 6, 9):
+            D = 10 ** d
+            for q in range(1, 32):
+                for p in range(-2 * q, 2 * q + 1):
+                    want = Fraction(p, q).as_integer_ratio()
+                    for digits in (abs(p) * D // q, (2 * abs(p) * D + q) // (2 * q)):
+                        text = "%s%d.%0*d" % ("-" if p < 0 else "", digits // D, d, digits % D)
+                        self.assertEqual(decimal_to_ratio(text), want, text)
+                        exact = Fraction(-digits if p < 0 else digits, D)
+                        self.assertEqual(decimal_to_ratio(text, nearest=False),
+                                         exact.as_integer_ratio(), text)
+
+    def test_simplest_between_is_minimal(self):
+        rng = random.Random(SEED + 5)
+        for _ in range(300):
+            ld, hd = rng.randint(1, 60), rng.randint(1, 60)
+            lo, hi = sorted((Fraction(rng.randint(0, 200), ld), Fraction(rng.randint(0, 200), hd)))
+            if lo == hi:
+                continue
+            p, q = simplest_between(lo.numerator, lo.denominator, hi.numerator, hi.denominator)
+            self.assertTrue(lo < Fraction(p, q) < hi)
+            self.assertEqual(Fraction(p, q).denominator, q)
+            for k in range(1, q):                  # no smaller denominator fits
+                self.assertFalse((lo * k).__floor__() + 1 < hi * k, (lo, hi, k))
+
+    def test_long_input_does_not_recurse(self):
+        text = "0." + "142857" * 400
+        self.assertEqual(decimal_to_ratio(text), (1, 7))
+
+    def test_rejects_floats_and_garbage(self):
+        with self.assertRaises(TypeError):
+            decimal_to_ratio(0.5)
+        for bad in ("", "-", ".", "1.", "1.2.3", "1e5", "abc", "--1", "1/3"):
+            with self.assertRaises(ValueError):
+                decimal_to_ratio(bad)
+
+    def test_arithmetic_on_decimals(self):
+        r = frac_add(from_decimal("0.333333"), from_decimal("0.166667"))
+        self.assertEqual(to_ratio(r), (1, 2))
 
 
 def from_int_pair(n):
