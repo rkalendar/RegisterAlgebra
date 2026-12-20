@@ -36,7 +36,7 @@ This code accompanies the manuscript:
 
 | File | Description |
 | --- | --- |
-| `rau.py` | The Register Arithmetic Unit: transcription of Algorithms 1–3 of the paper, plus the lazy variants of formulas (7a)–(7d) and the classical rational operations of Section 11.4 |
+| `rau.py` | The Register Arithmetic Unit: transcription of Algorithms 1–3 of the paper, plus the lazy variants of formulas (7a)–(7d) and the classical rational operations of Section 11.4; also a reader for decimal input, not part of the paper |
 | `reproduce_results.py` | Regenerates every number reported in Section 11 (Tables 9–12) from a fixed seed |
 | `tests/test_rau.py` | Fast test suite (runs in a few seconds; used by continuous integration) |
 | `results/section11_reference_log.txt` | Frozen output of the full experiment suite, as reported in the paper |
@@ -78,6 +78,22 @@ A register fraction is *admissible* only if its denominator has non-zero value.
 `Q != (0, 0)` is not enough — `(3, -2)` has value 0 — and every entry point
 raises `ZeroDivisionError` for such a denominator.
 
+A decimal, such as the printed result of an earlier computation, is read as a
+ratio of integers before it enters the arithmetic. It is given as a string, so
+that no floating-point value is formed:
+
+```python
+from rau import from_decimal, frac_add, to_ratio
+
+x = from_decimal("0.333333")  # read as 1/3
+y = from_decimal("0.166667")  # read as 1/6
+to_ratio(frac_add(x, y))      # (1, 2)
+
+to_ratio(from_decimal("0.166667", nearest=False))   # (166667, 1000000)
+```
+
+The rule is given [below](#decimal-input).
+
 ## The operation set
 
 Everything `rau.py` exports, in the order the paper introduces it. A *register
@@ -91,6 +107,51 @@ integer* is a tuple `(a, b)`; a *register fraction* is a tuple of two of them.
 | Lazy variants | `frac_add_lazy`, `frac_sub_lazy`, `frac_mul_lazy`, `frac_div_lazy` | The same formulas without reduction — the growth studied by `e4`; zero-valued denominators and zero divisors are rejected here too |
 | Classical variants (Section 11.4) | `frac_add_opt`, `frac_sub_opt`, `frac_mul_opt`, `frac_div_opt` | Decode the registers, run Knuth's algorithm with input-side cancellation on plain integers, re-encode. They do **not** execute formulas (7a)–(7d) and require operands in normal form |
 | Constructors | `from_int`, `from_ratio`, `from_ratio_reduced`, `as_ratio`, `to_ratio` | Interface code, not part of the operation set. `from_ratio` encodes verbatim (unreduced); `from_ratio_reduced` returns normal form, like `Fraction(p, q)` |
+| Decimal input | `from_decimal`, `decimal_to_ratio`, `simplest_between` | Interface code, added after release 1.1.0 and not part of the paper. Reads a decimal string as a ratio of integers; see [Decimal input](#decimal-input) |
+
+## Decimal input
+
+A register fraction is built from integers, so a decimal has to be read as a
+ratio of integers first. This is a reading of the input, done before the
+arithmetic; it is not part of the register formalism and not in the paper.
+
+A decimal with `d` digits after the point is exactly `n / 10**d`, and
+`from_decimal(text, nearest=False)` returns that ratio. By default
+(`nearest=True`) the decimal is taken to be accurate to one unit of its last
+digit, which covers both rounding and truncation. The fraction `p/q` of least
+denominator in that interval replaces the decimal when
+
+```
+q*q <= 10**(d-1)
+```
+
+Two distinct fractions with denominators at most `q` differ by more than
+`1/q**2`, which under this condition is at least ten units of the last digit,
+while the interval is two units wide. So `p/q` is the only fraction of
+denominator at most `q` in the interval: the digits given single it out. When
+the condition fails, the decimal is kept as written.
+
+| Input | Result | Reason |
+| --- | --- | --- |
+| `"0.166667"`, `"0.16666"` | 1/6 | rounded or truncated, 36 ≤ 10⁵ and 36 ≤ 10⁴ |
+| `"0.3333"` | 1/3 | 9 ≤ 10³ |
+| `"-0.6667"` | −2/3 | the sign is carried over |
+| `"0.3"` | 3/10 | one digit does not single out 1/3 |
+| `"3.14159"` | 314159/100000 | the nearest candidate, 355/113, needs 113² ≤ 10⁴ |
+| `"12.125"` | 97/8 | already the simplest fraction in its interval |
+
+- `from_decimal(text, nearest=True)` returns a register fraction in normal form.
+- `decimal_to_ratio(text, nearest=True)` returns the reduced pair `(p, q)` with
+  `q > 0`.
+- `simplest_between(ln, ld, hn, hd)` returns the fraction of least denominator
+  strictly between `ln/ld` and `hn/hd`, for `0 <= ln/ld < hn/hd`, by descent
+  along the continued fraction.
+
+The decimal separator may be a point or a comma. A `float` argument raises
+`TypeError`: `0.1` as a float is no longer 1/10. A string that is not a decimal,
+including one in exponent notation such as `"1e5"`, raises `ValueError`. An
+irrational number has no such fraction and can enter only through a rational
+approximation: `"3.14159"` is the fraction 314159/100000, not π.
 
 ## Reproducing the results of the paper
 
@@ -121,7 +182,8 @@ records the machine on which it was produced.
 
 The files in this section were added after release 1.1.0. They are not part of
 the manuscript and not in the archived version: every number in the paper comes
-from `rau.py` and `reproduce_results.py`, and `rau.py` is unchanged. They answer
+from `rau.py` and `reproduce_results.py`, and Algorithms 1–3 in `rau.py` are
+unchanged (the only addition there is the [decimal reader](#decimal-input)). They answer
 a follow-up question: how much do bit operations help, and can a register
 operation be brought down to a single machine instruction?
 
