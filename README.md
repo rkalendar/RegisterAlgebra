@@ -5,6 +5,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 🌐 **Online version:** <https://digitalgens.org/algebra.html>
+(the copy kept in this repository, `docs/index.html`, is served at
+<https://rkalendar.github.io/RegisterAlgebra/>)
 
 Reference implementation of **Register Algebra** — an exact integer and rational
 arithmetic in which every integer `N` is represented as a pair of integer
@@ -43,6 +45,7 @@ This code accompanies the manuscript:
 | `rau_bits.py`, `bench_bits.py`, `tests/test_rau_bits.py` | Shift-and-mask variants of the register operations, their benchmark and their tests — not part of the paper, see [below](#beyond-the-paper-shifts-masks-and-machine-words) |
 | `rau_word.c` | The same operations in C with every register held in one 64-bit machine word — not part of the paper |
 | `results/bench_bits_log.txt`, `results/rau_word_log.txt` | Output of the two benchmarks above |
+| `docs/index.html` | Interactive demonstration page, a single self-contained file; published with GitHub Pages at <https://rkalendar.github.io/RegisterAlgebra/> |
 
 Requires Python ≥ 3.8. There are no dependencies beyond the standard library.
 Continuous integration runs the worked example, the test suite, and experiments
