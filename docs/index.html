@@ -81,6 +81,7 @@
   .reg .b{color:var(--rule)}
   .reg .a-val{color:var(--base2)}
   .reg .b-val{color:var(--base3)}
+  .dim{color:var(--ink-soft);font-weight:400;white-space:normal}
   .phi{font-family:var(--mono);font-size:.78rem;color:var(--ink-soft);display:block;margin-top:.15rem}
   .frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.35}
   .frac > span:first-child{border-bottom:1px solid var(--rule);padding-bottom:.1rem}
@@ -117,7 +118,8 @@
   .err{color:var(--mark);font-family:var(--cond);font-size:.85rem;margin:.4rem 0 0;min-height:1.2em}
 
   /* ---------- panels ---------- */
-  .panel{background:var(--panel);border:1px solid var(--rule);border-radius:3px}
+  /* a pair of long registers does not wrap: it scrolls inside its panel instead of widening the page */
+  .panel{background:var(--panel);border:1px solid var(--rule);border-radius:3px;overflow-x:auto}
   .step{border-bottom:1px solid var(--rule);padding:.95rem 1.1rem;display:grid;gap:.55rem}
   .step:last-child{border-bottom:0}
   .step.is-mark{box-shadow:inset 3px 0 0 var(--mark)}
@@ -134,13 +136,13 @@
     padding:1rem 1.1rem;background:#F2F6F8;border-top:1px solid var(--rule)
   }
   .result .lbl{font-family:var(--cond);font-size:.76rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
-  .result .val{font-family:var(--mono);font-size:1.15rem;font-weight:600}
+  .result .val{font-family:var(--mono);font-size:1.15rem;font-weight:600;overflow-wrap:anywhere;min-width:0}
 
   /* ---------- counters ---------- */
   .tally{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.1rem}
   .chip{
     font-family:var(--mono);font-size:.82rem;background:var(--panel);
-    border:1px solid var(--rule);border-radius:2px;padding:.3rem .6rem
+    border:1px solid var(--rule);border-radius:2px;padding:.3rem .6rem;overflow-wrap:anywhere
   }
   .chip b{font-weight:600}
   .chip.mul b{color:var(--base2)}
@@ -149,7 +151,7 @@
 
   /* ---------- encoder ---------- */
   .enc-out{display:flex;flex-wrap:wrap;gap:1.4rem;align-items:center;padding:1.1rem}
-  .enc-eq{font-family:var(--mono);font-size:1.05rem}
+  .enc-eq{font-family:var(--mono);font-size:1.05rem;overflow-wrap:anywhere;min-width:0}
   .enc-eq .c2{color:var(--base2)}
   .enc-eq .c3{color:var(--base3)}
 
@@ -205,10 +207,11 @@
   <h1>Every number here is <span class="n2">two</span> integers, read as <span class="n2">2a</span> + <span class="n3">3b</span>.</h1>
   <p class="lede">An integer is a pair of arbitrary-precision registers. A rational is a pair of pairs whose denominator has non-zero value; the quotient of numerator by denominator is never formed. This page runs the paper's algorithms in your browser. All arithmetic is done on <strong>BigInt</strong>; floating point is used only to draw the chart.</p>
 
-  <div class="tape" id="tape" aria-label="Worked trace of (1/3 + 1/6) × 2"></div>
+  <div class="tape" id="tape" role="group" aria-label="Worked trace of (1/3 + 1/6) × 2" tabindex="0"></div>
   <p class="tape-note">At the two marked stations the registers are evaluated to integers and divided exactly by their greatest common divisor; halving then restores the canonical form, as it does when the operands are encoded. These are the integer divisions of the system. What never happens is the division of a numerator by its denominator.</p>
 </header>
 
+<main>
 <section>
   <div class="sec-head"><h2>Encode an integer</h2><span class="ref">§4 canonical form</span></div>
   <p class="sec-lede">Canonicalisation sends every integer to the unique pair whose second register is 0 or 1: even numbers to (N/2, 0), odd numbers to ((N−3)/2, 1). Equivalently, if N = 2q + r with r in {0, 1}, the pair is (q − r, r), so the canonical form holds the quotient and the parity of N in other coordinates and nothing more. Try a negative number, or something with two hundred digits.</p>
@@ -226,7 +229,8 @@
 
 <section>
   <div class="sec-head"><h2>Compute with fractions</h2><span class="ref">§8 algorithms 1–3</span></div>
-  <p class="sec-lede">Every intermediate value below is a register pair. The counter tallies integer operations as Table 5 of the paper counts them: seven multiplications and two additions for each register product. These are counts in the unit-cost model, not running times. The registers are arbitrary-precision integers, so an addition costs time linear in their length and a product costs the time of a big-integer multiplication.</p>
+  <p class="sec-lede">Every intermediate value below is a register pair. Division needs no operation of its own: to divide by a fraction is to multiply by it turned over, so 1/7 ⊘ 2/3 is 1/7 ⊗ 3/2. The two pairs of the divisor change places, which costs no arithmetic, and the product formula does the rest; the divisor must have non-zero value. The counter tallies integer operations as Table 5 of the paper counts them: seven multiplications and two additions for each register product. These are counts in the unit-cost model, not running times. The registers are arbitrary-precision integers, so an addition costs time linear in their length and a product costs the time of a big-integer multiplication.</p>
+  <p class="sec-lede">A value may also be typed as a decimal, such as 0.166667, the printed result of an earlier computation. A register fraction is built from integers, so the decimal is first read as a fraction of integers and only then enters the arithmetic: 0.166667 becomes 1/6, and 0.3333 becomes 1/3. The trace shows the fraction chosen and how far it lies from the decimal as written. The digits must support the choice: 0.3 stays 3/10, and 3.14159 stays 314159/100000, because no simple fraction is singled out by so few digits. An irrational number has no such fraction at all and can enter only through a rational approximation.</p>
 
   <div class="controls">
     <div class="field">
@@ -239,12 +243,19 @@
         <option value="add">add &nbsp;⊕</option>
         <option value="sub">subtract &nbsp;⊖</option>
         <option value="mul">multiply &nbsp;⊗</option>
-        <option value="div">divide</option>
+        <option value="div">divide &nbsp;⊘</option>
       </select>
     </div>
     <div class="field">
       <label for="fb">Second value</label>
       <input type="text" id="fb" value="1/6" spellcheck="false" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="decmode">Decimals</label>
+      <select id="decmode">
+        <option value="nearest">nearest simple fraction</option>
+        <option value="exact">exactly as written</option>
+      </select>
     </div>
     <button id="calc-go" type="button">Run trace</button>
   </div>
@@ -290,7 +301,7 @@
   </div>
   <div class="panel"><div class="chart-wrap"><div id="chart">Computing…</div></div></div>
   <div class="legend">
-    <span><span class="swatch" style="border-color:var(--base3)"></span>Formulas (7a)–(7d), no reduction</span>
+    <span><span class="swatch" style="border-color:var(--base3)"></span>Formula (7a), no reduction</span>
     <span><span class="swatch" style="border-color:var(--base2)"></span>Algorithm 3, reduced after every step</span>
     <span id="ratio"></span>
   </div>
@@ -298,10 +309,11 @@
 
 <section>
   <div class="sec-head"><h2>Checks running in this page</h2><span class="ref">§11.2 validation</span></div>
-  <p class="sec-lede">A reduced version of the checks reported in the paper, executed here against an independent rational implementation written directly on BigInt numerators and denominators. They include the cases that define the domain: denominators that represent zero without being (0, 0), zero divisors, and operands re-encoded with other representatives.</p>
+  <p class="sec-lede">A reduced version of the checks reported in the paper, executed here against an independent rational implementation written directly on BigInt numerators and denominators. They include the cases that define the domain: denominators that represent zero without being (0, 0), and operands re-encoded with other representatives.</p>
   <div class="panel"><ul class="checks" id="checks"></ul></div>
-  <p class="total" id="checks-total">Starting…</p>
+  <p class="total" id="checks-total" role="status">Starting…</p>
 </section>
+</main>
 
 <footer>
   <p>Reference implementation, test suite and the script reproducing every figure in the paper: <a href="https://github.com/rkalendar/RegisterAlgebra">github.com/rkalendar/RegisterAlgebra</a></p>
@@ -347,7 +359,6 @@ function gcd(x, y){
 }
 
 const ZERO_DEN = "register fraction with a zero-valued denominator";
-const ZERO_DIV = "division by a zero-valued register fraction";
 function requireAdmissible(X){ if (value(X[1]) === ZERO) throw new RangeError(ZERO_DEN); }
 
 /* normal form (7e): canonical pairs, coprime values, positive denominator */
@@ -370,26 +381,31 @@ const toRatio = X => asRatio(reduceFraction(X[0], X[1]));
 const fracAdd = (X, Y) => reduceFraction(regAdd(regMul(X[0], Y[1]), regMul(Y[0], X[1])), regMul(X[1], Y[1]));
 const fracSub = (X, Y) => reduceFraction(regSub(regMul(X[0], Y[1]), regMul(Y[0], X[1])), regMul(X[1], Y[1]));
 const fracMul = (X, Y) => reduceFraction(regMul(X[0], Y[0]), regMul(X[1], Y[1]));
-function fracDiv(X, Y){
-  requireAdmissible(Y);                     // Y's denominator moves into the numerator
-  if (value(Y[0]) === ZERO) throw new RangeError(ZERO_DIV);
-  return reduceFraction(regMul(X[0], Y[1]), regMul(X[1], Y[0]));
-}
 function fracEq(X, Y){                      // relation (6b), on admissible fractions only
   requireAdmissible(X); requireAdmissible(Y);
   return value(regMul(X[0], Y[1])) === value(regMul(X[1], Y[0]));
 }
 
+/* Division (7d): X ⊘ Y = X ⊗ Y', where Y' is Y with its two pairs exchanged.
+   The exchange costs no arithmetic. The numerator of Y becomes a denominator,
+   so it must have non-zero value; a negative one is put right by the reduction.
+   Y itself must be admissible first, or "1/0" would turn into the harmless 0/1. */
+const ZERO_DIV = "division by a register fraction of value zero";
+function invert(Y){
+  requireAdmissible(Y);
+  if (value(Y[0]) === ZERO) throw new RangeError(ZERO_DIV);
+  return [Y[1], Y[0]];
+}
+const fracDiv = (X, Y) => fracMul(X, invert(Y));
+
 /* lazy variants — formulas (7a)–(7d) with no reduction */
+const fracDivLazy = (X, Y) => fracMulLazy(X, invert(Y));
 function fracAddLazy(X, Y){ requireAdmissible(X); requireAdmissible(Y);
   return [regAdd(regMul(X[0], Y[1]), regMul(Y[0], X[1])), regMul(X[1], Y[1])]; }
 function fracSubLazy(X, Y){ requireAdmissible(X); requireAdmissible(Y);
   return [regSub(regMul(X[0], Y[1]), regMul(Y[0], X[1])), regMul(X[1], Y[1])]; }
 function fracMulLazy(X, Y){ requireAdmissible(X); requireAdmissible(Y);
   return [regMul(X[0], Y[0]), regMul(X[1], Y[1])]; }
-function fracDivLazy(X, Y){ requireAdmissible(X); requireAdmissible(Y);
-  if (value(Y[0]) === ZERO) throw new RangeError(ZERO_DIV);
-  return [regMul(X[0], Y[1]), regMul(X[1], Y[0])]; }
 
 /* ---------------- instrumented layer for the visible trace ---------------- */
 function tally(){ return {MUL:0, ADD:0, DIV:0, MOD:0, regMul:0, regAdd:0}; }
@@ -405,16 +421,70 @@ function cGcd(x, y, t){
 }
 
 /* ---------------- parsing and formatting ---------------- */
-function parseValue(s){
+/* The fraction of least denominator strictly between lo = ln/ld and hi = hn/hd,
+   for 0 <= lo < hi. This is the continued-fraction (Stern–Brocot) descent:
+   an integer inside the interval wins; otherwise the integer part is common
+   to both ends and the search continues on the reciprocals of the remainders. */
+function simplestBetween(ln, ld, hn, hd){
+  const fl = ln / ld;                                   // floor, operands are non-negative
+  if ((fl + ONE) * hd < hn) return [fl + ONE, ONE];
+  const r1 = ln - fl * ld, r2 = hn - fl * hd;           // lo = fl + r1/ld, hi = fl + r2/hd
+  if (r1 === ZERO){ const t = hd / r2 + ONE; return [fl * t + ONE, t]; }   // fl + 1/t, 1/t < r2/hd
+  const [p, q] = simplestBetween(hd, r2, ld, r1);
+  return [fl * p + q, p];
+}
+
+/* A decimal with d digits after the point is the exact fraction n / 10^d.
+   If it is the printed result of an earlier computation, it was rounded or
+   truncated, and the number meant lies within one unit of the last digit.
+   In "nearest" mode the reader takes the fraction p/q of least denominator in
+   that interval, and accepts it only when q^2 <= 10^(d-1): then p/q is the only
+   fraction of denominator <= q in the interval, so the digits typed really do
+   single it out. Otherwise the decimal is read as written. The conversion
+   happens before the arithmetic and is not part of the register formalism. */
+function parseDecimal(m, mode){
+  const d = m[3].length, D = 10n ** BigInt(d);
+  const n = BigInt((m[2] || "0") + m[3]), neg = m[1] === "-";
+  const g = gcd(n, D);                                   // g >= 1 because D != 0
+  const exact = [(neg ? -n : n) / g, D / g];
+  let ratio = exact, snapped = false;
+  if (mode !== "exact" && n !== ZERO){
+    const [sp, sq] = simplestBetween(n - ONE, D, n + ONE, D);
+    if (sq < exact[1] && 10n * sq * sq <= D){ ratio = [neg ? -sp : sp, sq]; snapped = true; }
+  }
+  return {ratio, exact, snapped, digits:d};
+}
+
+const INPUT_HELP = "Enter an integer, a fraction like 3/4, or a decimal like 0.1667.";
+function parseInput(s, mode){
   const txt = String(s).trim().replace(/\s+/g, "");
-  if (!txt) throw new Error("Enter an integer, or a fraction like 3/4.");
+  if (!txt) throw new Error(INPUT_HELP);
   if (txt.length > 130) throw new Error("Keep it under 130 characters so the trace stays readable.");
+  const dm = txt.match(/^(-?)(\d*)[.,](\d+)$/);
+  if (dm){
+    const dec = parseDecimal(dm, mode);
+    return {X:fromRatio(dec.ratio[0], dec.ratio[1]), dec, text:txt};
+  }
   const m = txt.match(/^(-?\d+)(?:\/(-?\d+))?$/);
-  if (!m) throw new Error("Enter an integer, or a fraction like 3/4.");
+  if (!m) throw new Error(INPUT_HELP);
   const p = BigInt(m[1]);
   const q = m[2] === undefined ? ONE : BigInt(m[2]);
-  if (q === ZERO) throw new Error("A denominator of zero has no image of division.");
-  return fromRatio(p, q);
+  if (q === ZERO) throw new Error("The denominator must not be zero.");
+  return {X:fromRatio(p, q), dec:null, text:txt};
+}
+const parseValue = (s, mode) => parseInput(s, mode).X;
+
+const plainRatio = r => r[1] === ONE ? clip(r[0]) : clip(r[0]) + " / " + clip(r[1]);
+function decimalRowHTML(inp){
+  const {ratio, exact, snapped, digits} = inp.dec;
+  if (!snapped)
+    return esc(inp.text) + " → " + plainRatio(ratio) + " <span class='dim'>(the decimal as written" +
+      (digits > 1 || exact[1] === ONE ? "" : "; one digit does not single out a simpler fraction") + ")</span>";
+  let dn = ratio[0] * exact[1] - exact[0] * ratio[1], dd = ratio[1] * exact[1];
+  if (dn < ZERO) dn = -dn;
+  const g = gcd(dn, dd);
+  return esc(inp.text) + " → <b>" + plainRatio(ratio) + "</b> <span class='dim'>(as written it is " +
+    plainRatio(exact) + "; the two differ by " + plainRatio([dn / g, dd / g]) + ")</span>";
 }
 
 const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
@@ -495,20 +565,25 @@ function runTrace(){
   const box = document.getElementById("trace");
   const tallyBox = document.getElementById("tally");
   err.textContent = "";
-  let X, Y;
+  let X, Y, inX, inY;
   try{
-    X = parseValue(document.getElementById("fa").value);
-    Y = parseValue(document.getElementById("fb").value);
+    const mode = document.getElementById("decmode").value;
+    inX = parseInput(document.getElementById("fa").value, mode);
+    inY = parseInput(document.getElementById("fb").value, mode);
+    X = inX.X; Y = inY.X;
   }catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
 
   const op = document.getElementById("op").value;
-  if (op === "div" && value(Y[0]) === ZERO){
-    err.textContent = "Division needs a non-zero second value.";
-    box.innerHTML = ""; tallyBox.innerHTML = ""; return;
-  }
 
   const t = tally();
   const steps = [];
+  if (inX.dec || inY.dec){
+    const rows = [];
+    if (inX.dec) rows.push(["first",  "<span class='reg'>" + decimalRowHTML(inX) + "</span>"]);
+    if (inY.dec) rows.push(["second", "<span class='reg'>" + decimalRowHTML(inY) + "</span>"]);
+    steps.push({title:"Read the decimals as fractions of integers", rows,
+      note:"A decimal with d digits is taken to be accurate to one unit of its last digit. The fraction p/q of least denominator in that interval replaces it when q² ≤ 10^(d−1), which makes p/q the only fraction of so small a denominator there; otherwise the decimal is kept as written, n/10^d. This is a reading of the input, done before the arithmetic. Everything below is exact for the fractions shown here."});
+  }
   steps.push({title:"Operands as register fractions", rows:[
     ["first",  fracHTML(X)],
     ["second", fracHTML(Y)]
@@ -535,12 +610,20 @@ function runTrace(){
       ["denominator", regHTML(den)]
     ], note:"The pairs shown are raw outputs of formula (5) and in general not canonical."});
   } else {
-    num = cRegMul(X[0], Y[1], t);
-    den = cRegMul(X[1], Y[0], t);
+    if (value(Y[0]) === ZERO){
+      err.textContent = "Division by zero: the second value must not be zero.";
+      box.innerHTML = ""; tallyBox.innerHTML = ""; return;
+    }
+    const Yi = [Y[1], Y[0]];                 // the divisor turned over
+    steps.push({title:"Turn the divisor over", rows:[
+      ["second, inverted", fracHTML(Yi)]
+    ], note:"Dividing by p₂/q₂ is multiplying by q₂/p₂. The two pairs of the divisor change places and no integer operation is spent. The exchange is allowed because the numerator of the divisor has non-zero value; if it is negative, the reduction below moves the sign to the numerator."});
+    num = cRegMul(X[0], Yi[0], t);
+    den = cRegMul(X[1], Yi[1], t);
     steps.push({title:"Formula (7d)", rows:[
-      ["numerator",   regHTML(num)],
-      ["denominator", regHTML(den)]
-    ], note:"Division exchanges the numerator and the denominator of the second operand, which must therefore have non-zero value. No quotient is computed."});
+      ["p₁ ⊗ q₂", regHTML(num)],
+      ["q₁ ⊗ p₂", regHTML(den)]
+    ], note:"The same two register products as a multiplication, 7 MUL + 2 ADD each. The pairs shown are raw outputs of formula (5) and in general not canonical."});
   }
 
   const nv = cValue(num, t), dv = cValue(den, t);
@@ -651,7 +734,7 @@ function drawSquares(k){
                              bitsOf(R[1]).toLocaleString("en-US") + " bits</span>") +
       row("normalised each step", regHTML([-ONE, ONE], false)) +
     "</div></div>" +
-    "<div class='bars' aria-label='Bit length of the first register after each squaring'>" + bars + "</div>" +
+    "<div class='bars' role='group' aria-label='Bit length of the first register after each squaring'>" + bars + "</div>" +
     "<p class='bar-cap'>Bit length of the first register of the retained raw pair. The bars are drawn on a logarithmic scale: each step doubles the length.</p>";
 }
 
@@ -712,8 +795,9 @@ const CHECKS = [
   {id:"hom",   what:"Homomorphism identities for ⊕, ⊖, ⊗; register-space normalisation (3d); normalised product — all pairs with |a|, |b| ≤ 8", n:0},
   {id:"canon", what:"Canonical form on [−5000, 5000]: b ∈ {0, 1}, exact value recovery, idempotence, (3a)–(3b) against (3c)", n:0},
   {id:"tab3",  what:"Closed forms of Table 3 for canonical operands with |a|, |c| ≤ 20", n:0},
-  {id:"diff",  what:"Differential test against an independent BigInt rational: Algorithm 3, lazy (7a)–(7d), equality, re-encoded operands; zero numerators included", n:0},
-  {id:"dom",   what:"Domain: denominators (3k, −2k) with value zero and zero divisors are rejected; representatives of zero behave as zero", n:0}
+  {id:"diff",  what:"Differential test against an independent BigInt rational: Algorithm 3, lazy (7a)–(7d), equality, re-encoded operands; zero numerators included, and a quotient multiplied back by its divisor", n:0},
+  {id:"dom",   what:"Domain: denominators (3k, −2k) with value zero are rejected; representatives of zero behave as zero; division by a value of zero is rejected", n:0},
+  {id:"dec",   what:"Decimal input: p/q with q ≤ 31, rounded and truncated to 4, 6 and 9 digits, is read back as p/q; read exactly, the same digits give n/10^d", n:0}
 ];
 function renderChecks(){
   document.getElementById("checks").innerHTML = CHECKS.map(c =>
@@ -731,7 +815,7 @@ function refNorm(p, q){
 const refAdd = (A, B) => refNorm(A[0] * B[1] + B[0] * A[1], A[1] * B[1]);
 const refSub = (A, B) => refNorm(A[0] * B[1] - B[0] * A[1], A[1] * B[1]);
 const refMul = (A, B) => refNorm(A[0] * B[0], A[1] * B[1]);
-const refDiv = (A, B) => refNorm(A[0] * B[1], A[1] * B[0]);
+const refDiv = (A, B) => refNorm(A[0] * B[1], A[1] * B[0]);        // B[0] != 0
 
 function lcg(seed){ let s = BigInt(seed); return () => { s = (s * 6364136223846793005n + 1442695040888963407n) & ((1n << 64n) - 1n); return s; }; }
 
@@ -813,26 +897,32 @@ function runChecks(){
       /* Algorithm 3: normal form, compared as stored */
       const S = fracAdd(X, Y), D = fracSub(X, Y), M = fracMul(X, Y);
       eq(asRatio(S), refAdd(A, B)); eq(asRatio(D), refSub(A, B)); eq(asRatio(M), refMul(A, B));
-      let Q = null;
-      if (r !== ZERO){ Q = fracDiv(X, Y); eq(asRatio(Q), refDiv(A, B)); }
-      else if (!rejects(() => fracDiv(X, Y))) ok = false;
-      n += 4;
+      n += 3;
       /* lazy formulas: equal values, not equal representations */
       eq(refNorm(...asRatio(fracAddLazy(X, Y))), refAdd(A, B));
       eq(refNorm(...asRatio(fracSubLazy(X, Y))), refSub(A, B));
       eq(refNorm(...asRatio(fracMulLazy(X, Y))), refMul(A, B));
-      if (r !== ZERO) eq(refNorm(...asRatio(fracDivLazy(X, Y))), refDiv(A, B));
-      else if (!rejects(() => fracDivLazy(X, Y))) ok = false;
-      n += 4;
+      n += 3;
       /* equality predicate, and independence of the representative */
       if (fracEq(X, Y) !== (A[0] === B[0] && A[1] === B[1])) ok = false;
       const X2 = reencode(X), Y2 = reencode(Y);
       if (!fracEq(X, X2) || !fracEq(Y2, Y)) ok = false;
       n += 2;
       if (!sameFrac(fracAdd(X2, Y2), S) || !sameFrac(fracSub(X2, Y2), D) || !sameFrac(fracMul(X2, Y2), M)) ok = false;
-      if (r !== ZERO){ if (!sameFrac(fracDiv(X2, Y2), Q)) ok = false; }
-      else if (!rejects(() => fracDiv(X2, Y2))) ok = false;
-      n += 4;
+      n += 3;
+      /* division (7d): by a non-zero value it agrees with the reference and undoes
+         the multiplication; by a value of zero it is rejected */
+      if (r !== ZERO){
+        const Qt = fracDiv(X, Y);
+        eq(asRatio(Qt), refDiv(A, B));
+        eq(refNorm(...asRatio(fracDivLazy(X, Y))), refDiv(A, B));
+        if (!sameFrac(fracDiv(X2, Y2), Qt)) ok = false;
+        if (!sameFrac(fracMul(Qt, Y), reduceFraction(X[0], X[1]))) ok = false;
+        n += 4;
+      } else {
+        if (!rejects(() => fracDiv(X, Y)) || !rejects(() => fracDivLazy(X, Y)) || !rejects(() => fracDiv(X2, Y2))) ok = false;
+        n += 3;
+      }
     }
     finish(3, n, ok);
   }
@@ -855,15 +945,41 @@ function runChecks(){
         n += 2;
       }
       const ZF = [Z, [-ONE, ONE]];                              // 0/1 with a non-canonical zero
-      if (!rejects(() => fracDiv(half, ZF)) || !rejects(() => fracDivLazy(half, ZF))) ok = false;
+      if (!sameFrac(fracMul(half, ZF), [[ZERO, ZERO], [-ONE, ONE]]) || !fracEq(ZF, zero)) ok = false;
       n += 2;
       const ZQ = [Z, canonicalize(7n)];                         // 0/7
       if (!sameFrac(reduceFraction(ZQ[0], ZQ[1]), [[ZERO, ZERO], [-ONE, ONE]])) ok = false;
       if (!fracEq(ZQ, zero) || fracEq(ZQ, one)) ok = false;
       if (!sameFrac(fracAdd(half, ZQ), half)) ok = false;
       n += 4;
+      /* a divisor of value zero is rejected whatever pair represents the zero; zero divided is zero */
+      if (!rejects(() => fracDiv(half, ZF)) || !rejects(() => fracDivLazy(half, ZF))) ok = false;
+      if (!rejects(() => fracDiv(half, ZQ)) || !rejects(() => fracDivLazy(half, ZQ))) ok = false;
+      if (!sameFrac(fracDiv(ZQ, half), [[ZERO, ZERO], [-ONE, ONE]])) ok = false;
+      n += 5;
     }
     finish(4, n, ok);
+  }
+
+  /* 6. decimal input: digits of p/q, rounded or truncated, single out p/q when q^2 <= 10^(d-1) */
+  {
+    let n = 0, ok = true;
+    for (const d of [4, 6, 9]){
+      const D = 10n ** BigInt(d);
+      for (let qi = 1; qi <= 31; qi++) for (let pi = -2 * qi; pi <= 2 * qi; pi++){
+        const p = BigInt(pi), q = BigInt(qi), ap = p < ZERO ? -p : p;
+        const want = refNorm(p, q);
+        for (const digits of [(ap * D) / q, (TWO * ap * D + q) / (TWO * q)]){      // truncated, rounded
+          const txt = (pi < 0 ? "-" : "") + digits / D + "." + (digits % D).toString().padStart(d, "0");
+          const got = asRatio(parseValue(txt, "nearest"));
+          if (got[0] !== want[0] || got[1] !== want[1]) ok = false;
+          const ex = refNorm(...asRatio(parseValue(txt, "exact"))), wx = refNorm(pi < 0 ? -digits : digits, D);
+          if (ex[0] !== wx[0] || ex[1] !== wx[1]) ok = false;
+          n += 2;
+        }
+      }
+    }
+    finish(5, n, ok);
   }
 
   document.getElementById("checks-total").textContent = anyFailed
@@ -885,6 +1001,7 @@ document.getElementById("calc-go").addEventListener("click", runTrace);
 ["fa","fb"].forEach(id => document.getElementById(id)
   .addEventListener("keydown", e => { if (e.key === "Enter") runTrace(); }));
 document.getElementById("op").addEventListener("change", runTrace);
+document.getElementById("decmode").addEventListener("change", runTrace);
 
 document.getElementById("pair-go").addEventListener("click", runPair);
 ["pa","pb"].forEach(id => document.getElementById(id)
