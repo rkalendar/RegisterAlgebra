@@ -44,7 +44,7 @@ This code accompanies the manuscript:
 | `results/section11_reference_log.txt` | Frozen output of the full experiment suite, as reported in the paper |
 | `rau_bits.py`, `bench_bits.py`, `tests/test_rau_bits.py` | Shift-and-mask variants of the register operations, their benchmark and their tests — not part of the paper, see [below](#beyond-the-paper-shifts-masks-and-machine-words) |
 | `rau_word.c` | The same operations in C with every register held in one 64-bit machine word — not part of the paper |
-| `rau_frac.c`, `tests/test_rau_frac.py` | The rational layer and the additions of version 1.4 in C on 64-bit words, with checked overflow, and the test that compares it with `rau.py` — not part of the paper, added after release 1.4.0 |
+| `rau_frac.c`, `tests/test_rau_frac.py` | The rational layer and the additions of versions 1.4 and 1.5 in C on 64-bit words, with checked overflow, and the test that compares it with `rau.py` — not part of the paper, added in release 1.5.0 |
 | `results/bench_bits_log.txt`, `results/rau_word_log.txt` | Output of the two benchmarks above |
 | `docs/index.html` | Interactive demonstration page, a single self-contained file; published with GitHub Pages at <https://rkalendar.github.io/RegisterAlgebra/>, see [below](#the-demonstration-page) |
 
@@ -119,6 +119,9 @@ integer* is a tuple `(a, b)`; a *register fraction* is a tuple of two of them.
 | Written out | `expansion`, `factorize`, `frac_factors`, `is_probable_prime` | `expansion(from_ratio(1, 6))` is `(False, 0, [1, 6], 1)`, that is 0.1(6); any base from 2 up. `factorize` is trial division up to a bound and returns the prime powers with whatever composite is left unsplit |
 | Linear algebra | `solve_linear`, `determinant`, `inverse` | Gauss–Jordan elimination, every step an operation of Algorithm 3. A singular matrix has determinant 0/1 exactly; `solve_linear` and `inverse` then raise `ValueError` |
 | Polynomials | `poly_eval`, `poly_rational_roots` | Coefficients from the highest power down. `poly_eval` is Horner's scheme; `poly_rational_roots` returns every rational root with its multiplicity and the factor that is left |
+| Any shape, any rank | `rank`, `null_space`, `solve_general` | Added in release 1.5.0, as are the two rows below. The matrix need not be square. `solve_general(A, b)` returns `None` when the system has no solution, and otherwise one solution, with the free unknowns at 0, and the basis of `null_space(A)`; the solution is unique exactly when that basis is empty |
+| Polynomial arithmetic | `poly_add`, `poly_sub`, `poly_mul`, `poly_divmod`, `poly_derivative`, `poly_gcd` | Results carry no leading zeros; the zero polynomial is `[0/1]`. `poly_divmod` returns quotient and remainder; `poly_gcd` has leading coefficient 1, and `poly_gcd(p, poly_derivative(p))` collects the repeated factors of `p` |
+| Real roots | `poly_sturm_chain`, `poly_count_real_roots`, `poly_real_roots` | Sturm's theorem on the square-free part. `poly_count_real_roots(p, lo, hi)` counts the distinct real roots in (lo, hi], all of them without the bounds. `poly_real_roots(p, digits=7)` returns each root as a pair of fractions: equal for a rational root, otherwise less than 1/10^digits apart with the root strictly between. Every sign is that of an exact value, so nothing is approximated |
 
 ## Decimal input
 
@@ -340,15 +343,17 @@ python3 bench_bits.py                                        # about four minute
 gcc -O2 -fno-tree-vectorize -o rau_word rau_word.c && ./rau_word   # about one minute, x86-64
 ```
 
-**C: `rau_frac.c`.** Added after release 1.4.0. Where `rau_word.c` times the
+**C: `rau_frac.c`.** Added in release 1.5.0. Where `rau_word.c` times the
 integer operations, this file carries the rest of `rau.py` over to 64-bit
 words: Algorithm 3 with reduction, `frac_cmp` and `frac_pow`, and the additions
-of version 1.4 — the functions, `expansion`, prime factors, `solve_linear`,
-`determinant`, `inverse`, `poly_eval` and `poly_rational_roots`. It is plain C99
+of versions 1.4 and 1.5 — the functions, `expansion`, prime factors,
+`solve_linear`, `determinant`, `inverse`, `poly_eval`, `poly_rational_roots`,
+rank, null space and general solution, the arithmetic of polynomials, and the
+count and isolation of real roots by Sturm's theorem. It is plain C99
 and builds with gcc, clang or MSVC. Every addition and multiplication is
 checked: an operation whose exact result does not fit in a word sets an error
 flag instead of wrapping around. Until that happens the registers are exactly
-those of `rau.py`, which `tests/test_rau_frac.py` verifies on about 7,300 test
+those of `rau.py`, which `tests/test_rau_frac.py` verifies on about 8,700 test
 vectors. The range ends soon: with the reduction after every addition, the
 harmonic number H₄₃ is the last whose computation fits, where `rau.py` has no
 limit.
@@ -415,17 +420,18 @@ Software (version 1.1.0, GitHub release `v.1.1.0`):
 The DOI above identifies version 1.1.0, the version described in the revised
 manuscript; cite it for anything the paper reports. For the additions listed
 below, cite the version that contains them, by the DOI given in the table. The
-latest is version 1.4.0 (GitHub release `v1.4.0`):
+latest is version 1.5.0 (GitHub release `v1.5.0`):
 
 > Kalendar, R. (2026). *RegisterAlgebra: reference implementation of exact
-> register arithmetic* (Version 1.4.0) [Computer software]. Zenodo.
-> https://doi.org/10.5281/zenodo.25477268
+> register arithmetic* (Version 1.5.0) [Computer software]. Zenodo.
+> https://doi.org/10.5281/zenodo.21630724
 
 https://doi.org/10.5281/zenodo.21630724 stands for all versions and resolves to
 the latest one.
 
 | Version | Released | DOI | What changed |
 | --- | --- | --- | --- |
+| 1.5.0 | 2026-12-21 | [10.5281/zenodo.21630724](https://doi.org/10.5281/zenodo.21630724) (all versions) | Algorithms 1–3 unchanged. Added to `rau.py`: `rank`, `null_space` and `solve_general` for a matrix of any shape and rank; the polynomial arithmetic `poly_add`, `poly_sub`, `poly_mul`, `poly_divmod`, `poly_derivative` and `poly_gcd`; `poly_sturm_chain`, `poly_count_real_roots` and `poly_real_roots`. New file `rau_frac.c`, the rational layer and these additions on 64-bit words with checked overflow. The [demonstration page](#the-demonstration-page) gained rank, null space and the general solution, rectangular systems and matrices, the arithmetic of two polynomials, real roots by Sturm's theorem, links for every section and a history that is kept between visits |
 | 1.4.0 | 2026-12-21 | [10.5281/zenodo.25477268](https://doi.org/10.5281/zenodo.25477268) | Algorithms 1–3 unchanged. Added to `rau.py`, so that it is level with the demonstration page: the functions `frac_abs`, `frac_floor`, `frac_ceil`, `frac_min`, `frac_max`, `frac_gcd`, `frac_lcm`, `frac_sum` and `frac_prod`; `expansion` in any base; prime factors; `solve_linear`, `determinant` and `inverse`; `poly_eval` and `poly_rational_roots`. The [demonstration page](#the-demonstration-page) gained binary and hexadecimal expansions, prime factors, functions, sums and products, a chart of register length, linear systems with determinant and inverse, polynomials, and a dark theme |
 | 1.3.0 | 2026-12-21 | [10.5281/zenodo.25475297](https://doi.org/10.5281/zenodo.25475297) | Algorithms 1–3 unchanged. Added: `frac_pow`; `continued_fraction`, `convergents` and `from_continued_fraction`. The [demonstration page](#the-demonstration-page) gained whole powers, variables and comparisons inside an expression, the continued fraction, mixed number and unit fractions of a result, the list of earlier expressions, and the trace as text or LaTeX |
 | 1.2.0 | 2026-12-21 | [10.5281/zenodo.25473950](https://doi.org/10.5281/zenodo.25473950) | Algorithms 1–3 unchanged. Added: the [decimal reader](#decimal-input), including repeating decimals; `frac_cmp`; the shift-and-mask and machine-word variants of [Beyond the paper](#beyond-the-paper-shifts-masks-and-machine-words). The [demonstration page](#the-demonstration-page) gained decimal input, expressions, comparison, written-out results and example links |

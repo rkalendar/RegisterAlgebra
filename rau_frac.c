@@ -1,8 +1,10 @@
 /* rau_frac.c — register fractions on 64-bit words (not part of the paper).
  *
- * The rational layer of rau.py, Algorithm 3, and the additions of version 1.4
+ * The rational layer of rau.py, Algorithm 3, and the additions of versions 1.4
  * (functions, expansion in a base, prime factors, linear systems, determinant
- * and inverse, polynomials), with every register one signed 64-bit word.
+ * and inverse, polynomials) and 1.5 (rank, null space and general solution;
+ * arithmetic of polynomials; real roots by Sturm's theorem), with every
+ * register one signed 64-bit word.
  *
  * rau.py computes with arbitrary-precision integers; here the range is
  * bounded.  Every addition and multiplication is checked, and an operation
@@ -386,6 +388,304 @@ static int poly_rational_roots(const frac *c, int k, frac *roots, int *mult, int
     return nr;
 }
 
+/* ---- version 1.5: rank, null space, general solution -----------------------
+   reduce_rows() brings n rows of w fractions to reduced row echelon form over
+   the first nc columns.  A column in which no row from the current one down
+   has a non-zero value is passed over: it belongs to a free unknown.  piv[i]
+   receives the pivot column of row i; the return value is the rank. */
+static int reduce_rows(frac *M, int n, int w, int nc, int *piv)
+{
+    int k, i, j, rk = 0;
+    for (i = 0; i < n * w; i++) M[i] = reduce_fraction(M[i].p, M[i].q);
+    for (k = 0; k < nc; k++) {
+        int pr = -1;
+        frac pv;
+        for (i = rk; i < n; i++) if (!is_zero(M[i * w + k])) { pr = i; break; }
+        if (pr < 0) continue;
+        if (pr != rk) for (j = 0; j < w; j++) { frac t = M[rk * w + j]; M[rk * w + j] = M[pr * w + j]; M[pr * w + j] = t; }
+        pv = M[rk * w + k];
+        for (j = 0; j < w; j++) M[rk * w + j] = frac_div(M[rk * w + j], pv);
+        for (i = 0; i < n; i++) {
+            frac f = M[i * w + k];
+            if (i == rk || is_zero(f)) continue;
+            for (j = 0; j < w; j++) M[i * w + j] = frac_sub(M[i * w + j], frac_mul(f, M[rk * w + j]));
+        }
+        piv[rk++] = k;
+    }
+    return rk;
+}
+/* One vector of nc entries for every column without a pivot, written to K one
+   after another: 1 in that place and, in the place of each pivot column, the
+   entry of the free column in that pivot's row with its sign changed. */
+static int kernel(const frac *M, int w, int nc, const int *piv, int rk, frac *K)
+{
+    int f, i, j, count = 0;
+    for (f = 0; f < nc; f++) {
+        frac *v = K + count * nc;
+        for (i = 0; i < rk && piv[i] != f; i++) ;
+        if (i < rk) continue;
+        for (j = 0; j < nc; j++) v[j] = frac_zero();
+        v[f] = frac_one();
+        for (i = 0; i < rk; i++) if (piv[i] < f) v[piv[i]] = frac_sub(frac_zero(), M[i * w + f]);
+        count++;
+    }
+    return count;
+}
+static int bad_shape(int n, int m) { if (n < 1 || n > MAXN || m < 1 || m > MAXN) { rau_err |= RAU_DOMAIN; return 1; } return 0; }
+static int rank_of(const frac *A, int n, int m)                /* A: n rows of m fractions */
+{
+    frac M[MAXN * MAXN];
+    int piv[MAXN];
+    if (bad_shape(n, m)) return 0;
+    memcpy(M, A, sizeof(frac) * (size_t)(n * m));
+    return reduce_rows(M, n, m, m, piv);
+}
+/* A basis of the solutions of A x = 0 in K (room for m vectors of m entries);
+   returns the number of vectors, m less the rank. */
+static int null_space(const frac *A, int n, int m, frac *K)
+{
+    frac M[MAXN * MAXN];
+    int piv[MAXN], rk;
+    if (bad_shape(n, m)) return 0;
+    memcpy(M, A, sizeof(frac) * (size_t)(n * m));
+    rk = reduce_rows(M, n, m, m, piv);
+    return kernel(M, m, m, piv, rk, K);
+}
+/* Every solution of A x = b for n equations in m unknowns, of any rank.
+   Returns 0 when there is none.  Otherwise x0 is the solution whose free
+   unknowns are 0, K the basis of null_space(A) and *nfree its size: the
+   solution is unique exactly when *nfree is 0. */
+static int solve_general(const frac *A, const frac *b, int n, int m, frac *x0, frac *K, int *nfree)
+{
+    frac M[MAXN * (MAXN + 1)];
+    int piv[MAXN], rk, i, j, w = m + 1;
+    *nfree = 0;
+    if (bad_shape(n, m)) return 0;
+    for (i = 0; i < n; i++) { for (j = 0; j < m; j++) M[i * w + j] = A[i * m + j]; M[i * w + m] = b[i]; }
+    rk = reduce_rows(M, n, w, m, piv);
+    for (i = rk; i < n; i++) if (!is_zero(M[i * w + m])) return 0;          /* a row reads 0 = c, c not zero */
+    for (j = 0; j < m; j++) x0[j] = frac_zero();
+    for (i = 0; i < rk; i++) x0[piv[i]] = M[i * w + m];
+    *nfree = kernel(M, w, m, piv, rk, K);
+    return 1;
+}
+
+/* ---- version 1.5: arithmetic of polynomials ---------------------------------
+   A polynomial is k coefficients from the highest power down, 1 <= k <= MAXC.
+   Every function returns the number of coefficients of its result, which
+   carries no leading zeros; the zero polynomial is the single coefficient
+   0/1.  A result may be written over an operand. */
+static int poly_trim(frac *c, int k)
+{
+    int i = 0;
+    while (i < k - 1 && is_zero(c[i])) i++;
+    if (i) memmove(c, c + i, sizeof(frac) * (size_t)(k - i));
+    return k - i;
+}
+static int poly_is_zero(const frac *c, int k) { return k == 1 && is_zero(c[0]); }
+static int poly_norm(const frac *in, int k, frac *out)       /* reduced and trimmed copy */
+{
+    int i;
+    if (k < 1 || k > MAXC) { rau_err |= RAU_DOMAIN; out[0] = frac_zero(); return 1; }
+    for (i = 0; i < k; i++) out[i] = reduce_fraction(in[i].p, in[i].q);
+    return poly_trim(out, k);
+}
+static int poly_addsub(const frac *a0, int ka, const frac *b0, int kb, int subtract, frac *out)
+{
+    frac a[MAXC], b[MAXC];
+    int n, i;
+    ka = poly_norm(a0, ka, a); kb = poly_norm(b0, kb, b);
+    n = ka > kb ? ka : kb;
+    for (i = 0; i < n; i++) {
+        frac x = i >= n - ka ? a[i - (n - ka)] : frac_zero(), y = i >= n - kb ? b[i - (n - kb)] : frac_zero();
+        out[i] = subtract ? frac_sub(x, y) : frac_add(x, y);
+    }
+    return poly_trim(out, n);
+}
+static int poly_add(const frac *a, int ka, const frac *b, int kb, frac *out) { return poly_addsub(a, ka, b, kb, 0, out); }
+static int poly_sub(const frac *a, int ka, const frac *b, int kb, frac *out) { return poly_addsub(a, ka, b, kb, 1, out); }
+static int poly_mul(const frac *a0, int ka, const frac *b0, int kb, frac *out)   /* RAU_DOMAIN beyond MAXC coefficients */
+{
+    frac a[MAXC], b[MAXC], r[MAXC];
+    int i, j, n;
+    ka = poly_norm(a0, ka, a); kb = poly_norm(b0, kb, b);
+    n = ka + kb - 1;
+    if (n > MAXC) { rau_err |= RAU_DOMAIN; out[0] = frac_zero(); return 1; }
+    for (i = 0; i < ka; i++) for (j = 0; j < kb; j++) {
+        frac t = frac_mul(a[i], b[j]);
+        r[i + j] = (i == 0 || j == kb - 1) ? t : frac_add(r[i + j], t);     /* the first product of each power */
+    }
+    memcpy(out, r, sizeof(frac) * (size_t)n);
+    return poly_trim(out, n);
+}
+/* Long division: a = b * quo + rem, the remainder of lower degree than b.
+   Returns the length of rem and stores that of quo in *kq.  RAU_ZERO when b
+   is the zero polynomial. */
+static int poly_divmod(const frac *a0, int ka, const frac *b0, int kb, frac *quo, int *kq, frac *rem)
+{
+    frac a[MAXC], b[MAXC], q[MAXC], *r = a;
+    int nq = 0, i;
+    ka = poly_norm(a0, ka, a); kb = poly_norm(b0, kb, b);
+    if (poly_is_zero(b, kb)) { rau_err |= RAU_ZERO; quo[0] = rem[0] = frac_zero(); *kq = 1; return 1; }
+    while (ka >= kb) {
+        frac f = frac_div(r[0], b[0]);
+        q[nq++] = f;
+        if (!is_zero(f)) for (i = 1; i < kb; i++) r[i] = frac_sub(r[i], frac_mul(f, b[i]));
+        r++; ka--;
+    }
+    if (nq) { memcpy(quo, q, sizeof(frac) * (size_t)nq); *kq = poly_trim(quo, nq); } else { quo[0] = frac_zero(); *kq = 1; }
+    if (!ka) { rem[0] = frac_zero(); return 1; }
+    memmove(rem, r, sizeof(frac) * (size_t)ka);
+    return poly_trim(rem, ka);
+}
+static int poly_derivative(const frac *a0, int ka, frac *out)
+{
+    frac a[MAXC];
+    int i, n;
+    ka = poly_norm(a0, ka, a);
+    n = ka - 1;
+    if (n == 0) { out[0] = frac_zero(); return 1; }
+    for (i = 0; i < n; i++) out[i] = frac_mul(a[i], from_ratio(n - i, 1));
+    return poly_trim(out, n);
+}
+/* Euclid's algorithm; the result has leading coefficient 1, and is 0 only
+   when both polynomials are. */
+static int poly_gcd(const frac *a0, int ka, const frac *b0, int kb, frac *out)
+{
+    frac a[MAXC], b[MAXC], q[MAXC], r[MAXC];
+    int kq, kr, i;
+    ka = poly_norm(a0, ka, a); kb = poly_norm(b0, kb, b);
+    while (!poly_is_zero(b, kb) && !rau_err) {
+        kr = poly_divmod(a, ka, b, kb, q, &kq, r);
+        memcpy(a, b, sizeof(frac) * (size_t)kb); ka = kb;
+        memcpy(b, r, sizeof(frac) * (size_t)kr); kb = kr;
+    }
+    if (!poly_is_zero(a, ka)) { for (i = ka - 1; i >= 1; i--) a[i] = frac_div(a[i], a[0]); a[0] = frac_one(); }
+    memcpy(out, a, sizeof(frac) * (size_t)ka);
+    return ka;
+}
+
+/* ---- version 1.5: real roots by Sturm's theorem ------------------------------
+   s is p with its repeated factors divided out.  The sequence s, s', and then
+   each time the remainder of the two before with its sign changed, ends in a
+   constant.  The number of changes of sign along the sequence at a, less the
+   number at b, is the number of real roots in (a, b].  Every sign is that of
+   an exact value.  The points of evaluation soon have long denominators, so
+   on 64-bit words RAU_OVERFLOW ends the search early for all but small cases. */
+typedef struct { frac p[MAXC][MAXC]; int len[MAXC]; int m; } sturm;
+typedef struct { int64_t p, q; } ratio;
+
+static int sturm_chain(const frac *c, int k, sturm *S)      /* returns the number of polynomials, 0 on error */
+{
+    frac a[MAXC], d[MAXC], g[MAXC], q[MAXC];
+    int ka, kd, kg, kq, i;
+    S->m = 0;
+    ka = poly_norm(c, k, a);
+    if (rau_err) return 0;
+    if (poly_is_zero(a, ka)) { rau_err |= RAU_DOMAIN; return 0; }
+    kd = poly_derivative(a, ka, d);
+    kg = poly_gcd(a, ka, d, kd, g);
+    if (kg > 1) ka = poly_divmod(a, ka, g, kg, a, &kq, q), ka = kq;      /* a becomes the quotient */
+    memcpy(S->p[0], a, sizeof(frac) * (size_t)ka); S->len[0] = ka;
+    S->len[1] = poly_derivative(a, ka, S->p[1]);
+    S->m = 2;
+    while (S->len[S->m - 1] > 1 && !rau_err) {
+        int kr = poly_divmod(S->p[S->m - 2], S->len[S->m - 2], S->p[S->m - 1], S->len[S->m - 1], q, &kq, S->p[S->m]);
+        for (i = 0; i < kr; i++) S->p[S->m][i] = frac_sub(frac_zero(), S->p[S->m][i]);
+        S->len[S->m++] = kr;
+    }
+    return rau_err ? 0 : S->m;
+}
+static int sign_of(frac X) { int64_t v = value(X.p); return (v > 0) - (v < 0); }     /* X in normal form */
+static int sign_at(const frac *c, int k, ratio x)
+{
+    frac rows[MAXC];
+    horner(c, k, from_ratio(x.p, x.q), rows);
+    return sign_of(rows[k - 1]);
+}
+/* changes of sign of the sequence at x, or at minus / plus infinity for inf = -1 / 1 */
+static int changes_at(const sturm *S, ratio x, int inf)
+{
+    int i, n = 0, last = 0;
+    for (i = 0; i < S->m; i++) {
+        int v = inf ? sign_of(S->p[i][0]) * (inf < 0 && (S->len[i] - 1) % 2 ? -1 : 1) : sign_at(S->p[i], S->len[i], x);
+        if (!v) continue;
+        if (last && v != last) n++;
+        last = v;
+    }
+    return n;
+}
+static ratio ratio_of(frac X) { ratio r; to_ratio(X, &r.p, &r.q); return r; }
+/* The number of distinct real roots in (lo, hi]; NULL stands for minus or
+   plus infinity.  A repeated root counts once.  -1 on error. */
+static int poly_count_real_roots(const frac *c, int k, const frac *lo, const frac *hi)
+{
+    static sturm S;
+    ratio none = { 0, 1 };
+    int n;
+    if (!sturm_chain(c, k, &S)) return -1;
+    if (lo && hi && frac_cmp(*lo, *hi) > 0) { rau_err |= RAU_DOMAIN; return -1; }
+    n = changes_at(&S, lo ? ratio_of(*lo) : none, lo ? 0 : -1) - changes_at(&S, hi ? ratio_of(*hi) : none, hi ? 0 : 1);
+    return rau_err ? -1 : n;
+}
+static ratio between(ratio a, ratio b, int64_t fn, int64_t fd)   /* a + (b - a) * fn/fd, in lowest terms */
+{
+    ratio r;
+    int64_t g;
+    r.p = ck_add(ck_mul(ck_mul(a.p, b.q), fd - fn), ck_mul(ck_mul(b.p, a.q), fn));
+    r.q = ck_mul(ck_mul(a.q, b.q), fd);
+    g = gcd64(r.p, r.q);
+    if (g > 1) { r.p /= g; r.q /= g; }
+    if (r.q == 0) r.q = 1;                                       /* only after an overflow */
+    return r;
+}
+typedef struct { const sturm *S; ratio *lo, *hi; int n; } cells;
+static void split(cells *C, ratio lo, ratio hi, int vlo, int vhi)
+{
+    ratio m = lo;
+    int k, vm;
+    if (rau_err || vlo - vhi <= 0) return;
+    if (vlo - vhi == 1) { if (C->n < MAXC) { C->lo[C->n] = lo; C->hi[C->n] = hi; C->n++; } return; }
+    for (k = 0; k <= MAXC; k++) {                                /* a point of division must not be a root itself */
+        m = between(lo, hi, k ? k : 1, k ? 2 * k + 1 : 2);
+        if (sign_at(C->S->p[0], C->S->len[0], m) != 0) break;
+    }
+    vm = changes_at(C->S, m, 0);
+    if (rau_err) return;
+    split(C, lo, m, vlo, vm);
+    split(C, m, hi, vm, vhi);
+}
+/* Open intervals (lo[i], hi[i]) in increasing order, each holding exactly one
+   real root; no end of an interval is a root.  Every root lies inside
+   (-B, B): B is twice the largest of the roots |a_i / a_0|^(1/i), rounded up
+   to a power of two.  Returns the number of intervals, -1 on error. */
+static int poly_isolate(const frac *c, int k, ratio *lo, ratio *hi)
+{
+    static sturm S;
+    cells C;
+    ratio a, b, r0;
+    int64_t B = 1;
+    int i, j;
+    if (!sturm_chain(c, k, &S)) return -1;
+    r0 = ratio_of(S.p[0][0]);
+    for (i = 1; i < S.len[0]; i++) {
+        ratio r = ratio_of(S.p[0][i]);
+        int64_t num = ck_mul(ck_abs(r.p), r0.q), den = ck_mul(r.q, ck_abs(r0.p));
+        if (r.p == 0) continue;
+        for (;;) {
+            int64_t pw = 1;
+            for (j = 0; j < i; j++) pw = ck_mul(pw, B);
+            if (rau_err || ck_mul(pw, den) >= num) break;
+            B = ck_mul(B, 2);
+        }
+    }
+    B = ck_mul(B, 2);
+    a.p = -B; a.q = 1; b.p = B; b.q = 1;
+    C.S = &S; C.lo = lo; C.hi = hi; C.n = 0;
+    if (!rau_err) split(&C, a, b, changes_at(&S, a, 0), changes_at(&S, b, 0));
+    return rau_err ? -1 : C.n;
+}
+
 /* ---- self-test -------------------------------------------------------------- */
 static long checks;
 static void expect(int ok, const char *what)
@@ -499,6 +799,75 @@ static void self_test(void)
     c[0] = from_ratio(1, 1); c[1] = from_ratio(0, 1); c[2] = from_ratio(0, 1);
     n = poly_rational_roots(c, 3, roots, mult, rest, &nrest);
     expect(n == 1 && is(roots[0], 0, 1) && mult[0] == 2 && nrest == 1, "x^2 has the double root 0");
+
+    /* version 1.5: rank, null space, general solution */
+    { static const int a[9] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, r1[3] = { 6, 15, 24 }, r2[3] = { 1, 2, 4 };
+      frac K[64], x0[8];
+      int nf;
+      for (i = 0; i < 9; i++) A[i] = from_ratio(a[i], 1);
+      expect(rank_of(A, 3, 3) == 2 && null_space(A, 3, 3, K) == 1 && is(K[0], 1, 1) && is(K[1], -2, 1) && is(K[2], 1, 1), "rank and null space of a singular matrix");
+      for (i = 0; i < 3; i++) b[i] = from_ratio(r1[i], 1);
+      expect(solve_general(A, b, 3, 3, x0, K, &nf) && nf == 1 && is(x0[0], 0, 1) && is(x0[1], 3, 1) && is(x0[2], 0, 1), "infinitely many solutions");
+      for (i = 0; i < 3; i++) b[i] = from_ratio(r2[i], 1);
+      expect(!solve_general(A, b, 3, 3, x0, K, &nf), "no solution"); }
+    { static const int a[6] = { 1, 1, 1, 1, -1, 2 }, o[6] = { 1, 1, 1, -1, 2, 1 };
+      frac K[64], x0[8];
+      int nf;
+      for (i = 0; i < 6; i++) A[i] = from_ratio(a[i], 1);
+      b[0] = from_ratio(6, 1); b[1] = from_ratio(5, 1);
+      expect(solve_general(A, b, 2, 3, x0, K, &nf) && nf == 1 && is(x0[0], 11, 2) && is(x0[1], 1, 2) && is(x0[2], 0, 1)
+             && is(K[0], -3, 2) && is(K[1], 1, 2) && is(K[2], 1, 1), "two equations, three unknowns");
+      for (i = 0; i < 6; i++) A[i] = from_ratio(o[i], 1);
+      b[0] = from_ratio(3, 1); b[1] = from_ratio(1, 1); b[2] = from_ratio(5, 1);
+      expect(solve_general(A, b, 3, 2, x0, K, &nf) && nf == 0 && is(x0[0], 2, 1) && is(x0[1], 1, 1) && rank_of(A, 3, 2) == 2, "three equations, two unknowns");
+      b[2] = from_ratio(6, 1);
+      expect(!solve_general(A, b, 3, 2, x0, K, &nf), "three equations that disagree"); }
+    for (n = 1; n <= 5; n++) {                                  /* the Hilbert matrix has full rank */
+        for (i = 0; i < n; i++) for (j = 0; j < n; j++) H[i * n + j] = hilbert_entry(i, j);
+        expect(rank_of(H, n, n) == n && null_space(H, n, n, inv) == 0, "rank of the Hilbert matrix");
+    }
+
+    /* version 1.5: arithmetic of polynomials */
+    { static const int ka[5] = { 1, 0, -5, 0, 4 }, kb[3] = { 2, -3, -2 }, pr2[7] = { 2, -3, -12, 15, 18, -12, -8 };
+      frac pa[MAXC], pb[MAXC], out[MAXC], q[MAXC], r[MAXC];
+      int kq, kr, ok = 1;
+      for (i = 0; i < 5; i++) pa[i] = from_ratio(ka[i], 1);
+      for (i = 0; i < 3; i++) pb[i] = from_ratio(kb[i], 1);
+      n = poly_add(pa, 5, pb, 3, out);
+      expect(n == 5 && is(out[0], 1, 1) && is(out[2], -3, 1) && is(out[3], -3, 1) && is(out[4], 2, 1), "sum of polynomials");
+      expect(poly_sub(pa, 5, pa, 5, out) == 1 && is(out[0], 0, 1), "p - p = 0");
+      n = poly_mul(pa, 5, pb, 3, out);
+      for (i = 0; i < 7; i++) ok = ok && is(out[i], pr2[i], 1);
+      expect(n == 7 && ok, "product of polynomials");
+      kr = poly_divmod(pa, 5, pb, 3, q, &kq, r);
+      expect(kq == 3 && kr == 2 && is(q[0], 1, 2) && is(q[1], 3, 4) && is(q[2], -7, 8) && is(r[0], -9, 8) && is(r[1], 9, 4), "long division");
+      n = poly_mul(pb, 3, q, kq, out); n = poly_add(out, n, r, kr, out);
+      for (ok = n == 5, i = 0; i < 5 && ok; i++) ok = same_frac(out[i], pa[i]);
+      expect(ok, "divisor x quotient + remainder");
+      expect(poly_gcd(pa, 5, pb, 3, out) == 2 && is(out[0], 1, 1) && is(out[1], -2, 1), "gcd of polynomials");
+      n = poly_derivative(pa, 5, out);
+      expect(n == 4 && is(out[0], 4, 1) && is(out[2], -10, 1) && is(out[3], 0, 1), "derivative");
+      kr = poly_divmod(pb, 3, pa, 5, q, &kq, r);
+      expect(kq == 1 && is(q[0], 0, 1) && kr == 3 && is(r[0], 2, 1), "division by a polynomial of higher degree"); }
+
+    /* version 1.5: real roots */
+    { static const int k5[6] = { 1, -1, -5, 5, 6, -6 }, k2[3] = { 1, 0, 1 }, k3[4] = { 1, -3, 3, -1 };
+      ratio lo[MAXC], hi[MAXC];
+      frac zero = from_ratio(0, 1), one = from_ratio(1, 1), half3 = from_ratio(3, 2);
+      for (i = 0; i < 6; i++) c[i] = from_ratio(k5[i], 1);        /* (x - 1)(x^2 - 2)(x^2 - 3) */
+      expect(poly_count_real_roots(c, 6, NULL, NULL) == 5 && poly_count_real_roots(c, 6, &zero, NULL) == 3, "five real roots, three positive");
+      expect(poly_count_real_roots(c, 6, &zero, &one) == 1 && poly_count_real_roots(c, 6, &one, &half3) == 1, "the interval is (lo, hi]");
+      n = poly_isolate(c, 6, lo, hi);
+      expect(n == 5, "five isolating intervals");
+      for (i = 0; i < 5; i++) {
+          static const int sq[5] = { 3, 2, 1, 2, 3 };
+          int64_t l2 = lo[i].p * lo[i].p, lq = lo[i].q * lo[i].q, h2 = hi[i].p * hi[i].p, hq = hi[i].q * hi[i].q;
+          expect(lo[i].p * hi[i].q < hi[i].p * lo[i].q && (l2 < sq[i] * lq) != (h2 < sq[i] * hq), "each interval holds its root");
+      }
+      for (i = 0; i < 3; i++) c[i] = from_ratio(k2[i], 1);
+      expect(poly_count_real_roots(c, 3, NULL, NULL) == 0 && poly_isolate(c, 3, lo, hi) == 0, "x^2 + 1 has no real root");
+      for (i = 0; i < 4; i++) c[i] = from_ratio(k3[i], 1);
+      expect(poly_count_real_roots(c, 4, NULL, NULL) == 1, "a triple root counts once"); }
 
     /* the errors are reported, not wrapped around */
     frac_div(from_ratio(1, 2), from_ratio(0, 3));
@@ -616,6 +985,82 @@ static void dump(void)
         for (j = 0; j < nr; j++) { put(roots[j]); printf(" %d", mult[j]); }
         printf(" %d", nrest);
         for (j = 0; j < nrest; j++) printf(" %lld", (long long)rest[j]);
+        printf("\n");
+    }
+    for (i = 0; i < 500; i++) {                                 /* rank, null space, general solution */
+        frac A[25], b[5], x0[5], K[25];
+        int in[60], m = 0, cols, nf, nk, ok, rk;
+        n = pick(1, 5); cols = pick(1, 5);
+        for (j = 0; j < n * cols; j++) { in[m] = pick(-4, 4); in[m + 1] = pick_den(3); A[j] = from_ratio(in[m], in[m + 1]); m += 2; }
+        if (i % 3 == 0 && n > 1) for (j = 0; j < cols; j++) { A[(n - 1) * cols + j] = A[j]; in[2 * ((n - 1) * cols + j)] = in[2 * j]; in[2 * ((n - 1) * cols + j) + 1] = in[2 * j + 1]; }
+        for (j = 0; j < n; j++) { in[m] = pick(-9, 9); in[m + 1] = pick_den(5); b[j] = from_ratio(in[m], in[m + 1]); m += 2; }
+        if (i % 3 == 0 && n > 1 && i % 2) { b[n - 1] = b[0]; in[m - 2] = in[2 * n * cols]; in[m - 1] = in[2 * n * cols + 1]; }
+        rau_err = 0;
+        rk = rank_of(A, n, cols);
+        nk = null_space(A, n, cols, K);
+        if (rau_err) continue;
+        printf("rnk %d %d", n, cols);
+        for (j = 0; j < m; j++) printf(" %d", in[j]);
+        printf(" = %d %d", rk, nk);
+        for (j = 0; j < nk * cols; j++) put(K[j]);
+        ok = solve_general(A, b, n, cols, x0, K, &nf);
+        if (rau_err) { printf(" -1\n"); continue; }
+        printf(" %d", ok);
+        if (ok) for (j = 0; j < cols; j++) put(x0[j]);
+        printf("\n");
+    }
+    for (i = 0; i < 500; i++) {                                 /* arithmetic of polynomials */
+        frac a[MAXC], b[MAXC], out[MAXC], q[MAXC];
+        int in[40], m = 0, ka = pick(1, 6), kb = pick(1, 5), kq, kr;
+        for (j = 0; j < ka; j++) { in[m] = pick(-6, 6); in[m + 1] = pick_den(4); a[j] = from_ratio(in[m], in[m + 1]); m += 2; }
+        for (j = 0; j < kb; j++) { in[m] = pick(-6, 6); in[m + 1] = pick_den(4); b[j] = from_ratio(in[m], in[m + 1]); m += 2; }
+        for (j = 0; j < kb && in[2 * ka + 2 * j] == 0; j++) ;
+        if (j == kb) continue;                                  /* no division by the zero polynomial */
+        rau_err = 0;
+        printf("par %d %d", ka, kb);
+        for (j = 0; j < m; j++) printf(" %d", in[j]);
+        printf(" =");
+        for (k = 0; k < 6 && !rau_err; k++) {
+            n = k == 0 ? poly_add(a, ka, b, kb, out) : k == 1 ? poly_sub(a, ka, b, kb, out) : k == 2 ? poly_mul(a, ka, b, kb, out)
+              : k == 3 ? poly_derivative(a, ka, out) : k == 4 ? poly_gcd(a, ka, b, kb, out) : 0;
+            if (k == 5) {
+                kr = poly_divmod(a, ka, b, kb, q, &kq, out);
+                if (rau_err) break;
+                printf(" %d", kq); for (j = 0; j < kq; j++) put(q[j]);
+                n = kr;
+            }
+            if (rau_err) break;
+            printf(" %d", n); for (j = 0; j < n; j++) put(out[j]);
+        }
+        printf(rau_err ? " -1\n" : " 0\n");                     /* -1: the line stops where the range ended */
+    }
+    for (i = 0; i < 700; i++) {                                 /* Sturm: counts and isolating intervals */
+        int64_t w[MAXC] = { 1 };
+        frac c[MAXC], flo, fhi;
+        ratio lo[MAXC], hi[MAXC];
+        int len = 1, d = pick(1, 3), total, part, nc, a1 = pick(-6, 6), a2 = pick(1, 3), b1 = pick(-6, 6), b2 = pick(1, 3);
+        for (k = pick(0, 3); k > 0; k--) {                       /* a factor (q x - p) */
+            int p = pick(-4, 4), q = pick(1, 2);
+            w[len] = 0;
+            for (j = len; j >= 1; j--) w[j] = w[j] * q - w[j - 1] * p;
+            w[0] *= q; len++;
+        }
+        if (pick(0, 1)) { int e = pick(-3, 5); w[len] = 0; w[len + 1] = 0; for (j = len + 1; j >= 2; j--) w[j] -= w[j - 2] * e; len += 2; }   /* times (x^2 - e) */
+        if (pick(0, 5) == 0) for (j = 0; j < len; j++) w[j] = pick(-9, 9);
+        for (j = 0; j < len && w[j] == 0; j++) ;
+        if (j == len) continue;
+        if (a1 * b2 > b1 * a2) { int t = a1; a1 = b1; b1 = t; t = a2; a2 = b2; b2 = t; }
+        for (j = 0; j < len; j++) c[j] = from_ratio(w[j], d);
+        flo = from_ratio(a1, a2); fhi = from_ratio(b1, b2);
+        rau_err = 0;
+        total = poly_count_real_roots(c, len, NULL, NULL);
+        part = poly_count_real_roots(c, len, &flo, &fhi);
+        if (rau_err) continue;
+        nc = poly_isolate(c, len, lo, hi);
+        printf("stu %d %d", len, d);
+        for (j = 0; j < len; j++) printf(" %lld", (long long)w[j]);
+        printf(" %d %d %d %d = %d %d %d", a1, a2, b1, b2, total, part, nc);
+        for (j = 0; j < nc; j++) printf(" %lld %lld %lld %lld", (long long)lo[j].p, (long long)lo[j].q, (long long)hi[j].p, (long long)hi[j].q);
         printf("\n");
     }
 }

@@ -23,7 +23,9 @@ from rau import (value, canonicalize, normalize, reg_mul_norm, gcd,
                  frac_pow, continued_fraction, convergents, from_continued_fraction,
                  frac_abs, frac_floor, frac_ceil, frac_min, frac_max, frac_gcd, frac_lcm,
                  frac_sum, frac_prod, expansion, is_probable_prime, factorize, frac_factors,
-                 solve_linear, determinant, inverse, poly_eval, poly_rational_roots)
+                 solve_linear, determinant, inverse, poly_eval, poly_rational_roots,
+                 rank, null_space, solve_general, poly_add, poly_sub, poly_mul, poly_divmod,
+                 poly_derivative, poly_gcd, poly_sturm_chain, poly_count_real_roots, poly_real_roots)
 
 SEED = 20260713
 
@@ -775,6 +777,239 @@ class Polynomials(unittest.TestCase):
             poly_rational_roots([from_int_pair(0), from_int_pair(0)])
         with self.assertRaises(ValueError):                # a constant term beyond trial division
             poly_rational_roots([from_int_pair(1), from_int_pair(0), from_int_pair((2 ** 31 - 1) * (2 ** 61 - 1))])
+
+
+class GeneralSolution(unittest.TestCase):
+    """rank, null_space and solve_general against elimination on Fractions."""
+
+    @staticmethod
+    def reference_rank(A):
+        M, rk = [row[:] for row in A], 0
+        for k in range(len(M[0])):
+            pr = next((i for i in range(rk, len(M)) if M[i][k] != 0), None)
+            if pr is None:
+                continue
+            M[rk], M[pr] = M[pr], M[rk]
+            for i in range(rk + 1, len(M)):
+                f = M[i][k] / M[rk][k]
+                M[i] = [x - f * y for x, y in zip(M[i], M[rk])]
+            rk += 1
+        return rk
+
+    def test_examples(self):
+        A = _matrix([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+        self.assertEqual(rank(A), 2)
+        self.assertEqual([[to_ratio(c) for c in v] for v in null_space(A)], [[(1, 1), (-2, 1), (1, 1)]])
+        self.assertIsNone(solve_general(A, [_R(c) for c in (1, 2, 4)]))
+        x0, basis = solve_general(A, [_R(c) for c in (6, 15, 24)])
+        self.assertEqual([to_ratio(c) for c in x0], [(0, 1), (3, 1), (0, 1)])
+        self.assertEqual(len(basis), 1)
+        # two equations, three unknowns; three equations, two unknowns
+        x0, basis = solve_general(_matrix([[1, 1, 1], [1, -1, 2]]), [_R(6), _R(5)])
+        self.assertEqual([to_ratio(c) for c in x0], [(11, 2), (1, 2), (0, 1)])
+        self.assertEqual([[to_ratio(c) for c in v] for v in basis], [[(-3, 2), (1, 2), (1, 1)]])
+        x0, basis = solve_general(_matrix([[1, 1], [1, -1], [2, 1]]), [_R(3), _R(1), _R(5)])
+        self.assertEqual(([to_ratio(c) for c in x0], basis), ([(2, 1), (1, 1)], []))
+        self.assertIsNone(solve_general(_matrix([[1, 1], [1, -1], [2, 1]]), [_R(3), _R(1), _R(6)]))
+        self.assertEqual(rank(_matrix([[1, 2, 3, 4], [1, 0, 1, 0]])), 2)
+        self.assertEqual(rank(_matrix([[0, 0], [0, 0]])), 0)
+        self.assertEqual(len(null_space(_matrix([[0, 0], [0, 0]]))), 2)
+        self.assertEqual(null_space(_matrix([[1, 2], [3, 4]])), [])
+        # a pivot found below the first row, and a free column in front
+        self.assertEqual([[to_ratio(c) for c in v] for v in null_space(_matrix([[0, 0, 1], [0, 2, 4]]))], [[(1, 1), (0, 1), (0, 1)]])
+
+    def test_random(self):
+        rng = random.Random(SEED + 15)
+        shapes = {}
+        for _ in range(400):
+            n, m = rng.randint(1, 5), rng.randint(1, 5)
+            F = [[Fraction(rng.randint(-4, 4), rng.randint(1, 3)) for _ in range(m)] for _ in range(n)]
+            for _ in range(rng.randint(0, 2)):                 # dependent rows make every rank occur
+                i, j = rng.randrange(n), rng.randrange(n)
+                if i != j:
+                    F[i] = [x * 2 - y for x, y in zip(F[j], F[i])] if rng.random() < .5 else F[j][:]
+            A = [[_R(c) for c in row] for row in F]
+            rk = rank(A)
+            self.assertEqual(rk, self.reference_rank(F))
+            basis = null_space(A)
+            self.assertEqual(len(basis), m - rk)
+            for v in basis:
+                self.assertTrue(all(is_normal(c) for c in v))
+                self.assertTrue(all(sum(a * _F(c) for a, c in zip(row, v)) == 0 for row in F))
+            self.assertEqual(self.reference_rank([[_F(c) for c in v] for v in basis]) if basis else 0, m - rk)
+            consistent = rng.random() < .6
+            if consistent:
+                x = [Fraction(rng.randint(-5, 5), rng.randint(1, 4)) for _ in range(m)]
+                b = [sum(a * c for a, c in zip(row, x)) for row in F]
+            else:
+                b = [Fraction(rng.randint(-5, 5), rng.randint(1, 4)) for _ in range(n)]
+            solvable = self.reference_rank([row + [c] for row, c in zip(F, b)]) == rk
+            got = solve_general(A, [_R(c) for c in b])
+            self.assertEqual(got is not None, solvable)
+            if got:
+                x0, basis2 = got
+                self.assertEqual(basis2, basis)
+                self.assertTrue(all(is_normal(c) for c in x0))
+                self.assertEqual([sum(a * _F(c) for a, c in zip(row, x0)) for row in F], b)
+                if n == m and rk == n:
+                    self.assertEqual(x0, solve_linear(A, [_R(c) for c in b]))
+            shapes[(got is None, rk == m)] = shapes.get((got is None, rk == m), 0) + 1
+        self.assertEqual(len(shapes), 4)                       # no solution or some, unique or not
+
+    def test_rejects(self):
+        for bad in ([], [[]], [[_R(1), _R(2)], [_R(3)]]):
+            with self.assertRaises(ValueError):
+                rank(bad)
+        with self.assertRaises(ValueError):
+            solve_general(_matrix([[1, 2], [3, 4]]), [_R(1)])
+        with self.assertRaises(ZeroDivisionError):
+            rank([[((1, 0), (0, 0))]])
+
+
+def _pmul(a, b):
+    out = [Fraction(0)] * (len(a) + len(b) - 1)
+    for i, x in enumerate(a):
+        for j, y in enumerate(b):
+            out[i + j] += x * y
+    return out
+
+
+def _ptrim(a):
+    a = list(a)
+    while len(a) > 1 and a[0] == 0:
+        a.pop(0)
+    return a
+
+
+class PolynomialArithmetic(unittest.TestCase):
+    P = staticmethod(lambda coeffs: [_R(c) for c in coeffs])
+    F = staticmethod(lambda poly: [_F(c) for c in poly])
+
+    def test_examples(self):
+        P, F = self.P, self.F
+        a, b = P((1, 0, -5, 0, 4)), P((2, -3, -2))
+        self.assertEqual(F(poly_add(a, b)), [1, 0, -3, -3, 2])
+        self.assertEqual(F(poly_sub(a, a)), [0])
+        self.assertEqual(F(poly_mul(a, b)), [2, -3, -12, 15, 18, -12, -8])
+        q, r = poly_divmod(a, b)
+        self.assertEqual((F(q), F(r)), ([Fraction(1, 2), Fraction(3, 4), Fraction(-7, 8)], [Fraction(-9, 8), Fraction(9, 4)]))
+        self.assertEqual(F(poly_gcd(a, b)), [1, -2])
+        self.assertEqual(F(poly_derivative(a)), [4, 0, -10, 0])
+        self.assertEqual(F(poly_derivative(P((7,)))), [0])
+        self.assertEqual(F(poly_gcd(P((1, -3, 3, -1)), poly_derivative(P((1, -3, 3, -1))))), [1, -2, 1])
+        self.assertEqual(F(poly_gcd(P((0,)), P((0,)))), [0])
+        self.assertEqual(F(poly_gcd(P((0,)), P((3, 6)))), [1, 2])
+        self.assertEqual((F(poly_divmod(b, a)[0]), F(poly_divmod(b, a)[1])), ([0], [2, -3, -2]))
+        self.assertEqual(F(poly_add(P((0, 0, 1)), P((0,)))), [1])
+        with self.assertRaises(ZeroDivisionError):
+            poly_divmod(a, P((0, 0)))
+        with self.assertRaises(ValueError):
+            poly_add([], a)
+
+    def test_random(self):
+        rng = random.Random(SEED + 16)
+        rnd = lambda k: [Fraction(rng.randint(-6, 6), rng.randint(1, 4)) for _ in range(k)]
+        for _ in range(400):
+            fa, fb = rnd(rng.randint(1, 6)), rnd(rng.randint(1, 5))
+            a, b = self.P(fa), self.P(fb)
+            n = max(len(fa), len(fb))
+            pa, pb = [Fraction(0)] * (n - len(fa)) + fa, [Fraction(0)] * (n - len(fb)) + fb
+            self.assertEqual(self.F(poly_add(a, b)), _ptrim([x + y for x, y in zip(pa, pb)]))
+            self.assertEqual(self.F(poly_sub(a, b)), _ptrim([x - y for x, y in zip(pa, pb)]))
+            prod = poly_mul(a, b)
+            self.assertEqual(self.F(prod), _ptrim(_pmul(_ptrim(fa), _ptrim(fb))))
+            self.assertTrue(all(is_normal(c) for c in prod))
+            k = len(_ptrim(fa)) - 1
+            self.assertEqual(self.F(poly_derivative(a)), _ptrim([c * (k - i) for i, c in enumerate(_ptrim(fa)[:k])] or [0]))
+            if any(fb):
+                q, r = poly_divmod(a, b)
+                self.assertTrue(len(r) < len(_ptrim(fb)) or self.F(r) == [0] and len(_ptrim(fb)) == 1)
+                self.assertEqual(self.F(poly_add(poly_mul(b, q), r)), _ptrim(fa))
+                # a common factor is found again by the gcd
+                c = self.P(rnd(rng.randint(2, 3)))
+                if any(self.F(c)):
+                    g = poly_gcd(poly_mul(a, c), poly_mul(b, c))
+                    if any(fa):
+                        self.assertEqual(self.F(g)[0], 1)
+                        self.assertEqual(self.F(poly_divmod(g, c)[1]), [0])
+                        self.assertEqual(self.F(poly_divmod(poly_mul(a, c), g)[1]), [0])
+                        self.assertEqual(self.F(poly_divmod(poly_mul(b, c), g)[1]), [0])
+
+
+class RealRoots(unittest.TestCase):
+    P = staticmethod(lambda coeffs: [_R(c) for c in coeffs])
+
+    def test_examples(self):
+        P = self.P
+        p = P((1, -1, -5, 5, 6, -6))                           # (x - 1)(x^2 - 2)(x^2 - 3)
+        self.assertEqual(poly_count_real_roots(p), 5)
+        self.assertEqual(poly_count_real_roots(p, _R(0), None), 3)
+        self.assertEqual(poly_count_real_roots(p, _R(0), _R(1)), 1)      # the end hi belongs to the interval
+        self.assertEqual(poly_count_real_roots(p, _R(1), _R("3/2")), 1)  # the end lo does not
+        roots = poly_real_roots(p)
+        self.assertEqual(len(roots), 5)
+        self.assertEqual([lo == hi for lo, hi in roots], [False, False, True, False, False])
+        self.assertEqual(to_ratio(roots[2][0]), (1, 1))
+        for (lo, hi), square in zip(roots[:2] + roots[3:], (3, 2, 2, 3)):
+            lo, hi = _F(lo), _F(hi)
+            self.assertTrue(lo < hi and hi - lo < Fraction(1, 10 ** 7))
+            self.assertTrue(min(lo * lo, hi * hi) < square < max(lo * lo, hi * hi))
+        self.assertEqual(poly_count_real_roots(P((1, 0, 1))), 0)
+        self.assertEqual(poly_real_roots(P((1, 0, 1))), [])
+        self.assertEqual(poly_real_roots(P((5,))), [])
+        self.assertEqual(poly_count_real_roots(P((1, -3, 3, -1))), 1)    # a triple root counts once
+        self.assertEqual([to_ratio(lo) for lo, hi in poly_real_roots(P((1, -3, 3, -1)))], [(1, 1)])
+        self.assertEqual(len(poly_sturm_chain(P((1, 0, -2)))), 3)
+        lo, hi = poly_real_roots(P((1, 0, -2)), digits=30)[1]
+        self.assertTrue(_F(lo) ** 2 < 2 < _F(hi) ** 2 and _F(hi) - _F(lo) < Fraction(1, 10 ** 30))
+        lo, hi = poly_real_roots(P((1, 0, -2)), digits=0)[1]
+        self.assertTrue(_F(hi) - _F(lo) < 1)
+        for bad in ((0,), (0, 0)):
+            with self.assertRaises(ValueError):
+                poly_count_real_roots(P(bad))
+        with self.assertRaises(ValueError):
+            poly_count_real_roots(p, _R(2), _R(1))
+        with self.assertRaises(ValueError):
+            poly_real_roots(p, digits=-1)
+
+    def test_random(self):
+        rng = random.Random(SEED + 17)
+        for _ in range(150):
+            rational = sorted({Fraction(rng.randint(-8, 8), rng.randint(1, 4)) for _ in range(rng.randint(0, 4))})
+            surds = sorted({rng.choice((2, 3, 5, 6, 7)) for _ in range(rng.randint(0, 2))})
+            f = [Fraction(rng.randint(1, 3))]
+            for r in rational:
+                for _ in range(rng.randint(1, 2)):             # some roots twice
+                    f = _pmul(f, [Fraction(1), -r])
+            for d in surds:
+                f = _pmul(f, [Fraction(1), Fraction(0), Fraction(-d)])
+            if rng.random() < .4:
+                f = _pmul(f, [Fraction(1), Fraction(rng.randint(-2, 2)), Fraction(rng.randint(3, 6))])   # no real root
+            p = [_R(c) for c in f]
+            self.assertEqual(poly_count_real_roots(p), len(rational) + 2 * len(surds))
+            roots = poly_real_roots(p)
+            self.assertEqual(len(roots), len(rational) + 2 * len(surds))
+            ends = [(_F(lo), _F(hi)) for lo, hi in roots]
+            self.assertTrue(all(a[1] < b[0] for a, b in zip(ends, ends[1:])))
+            self.assertEqual(sorted(lo for lo, hi in ends if lo == hi), rational)
+            found = sorted(lo for lo, hi in ends if lo != hi)
+            self.assertEqual(len(found), 2 * len(surds))
+            for lo, hi in ends:
+                if lo != hi:
+                    self.assertTrue(hi - lo < Fraction(1, 10 ** 7))
+                    self.assertTrue(any(min(lo * lo, hi * hi) < d < max(lo * lo, hi * hi) for d in surds))
+            # the count on an interval against the known roots, the ends included as stated
+            a, b = sorted((Fraction(rng.randint(-9, 9), rng.randint(1, 3)), Fraction(rng.randint(-9, 9), rng.randint(1, 3))))
+            inside = sum(1 for r in rational if a < r <= b) + sum(1 for d in surds for s in (1, -1) if (s > 0 and a * abs(a) < d and (b > 0 and b * b > d)) or (s < 0 and (a < 0 and a * a > d) and -b * abs(b) < d))
+            self.assertEqual(poly_count_real_roots(p, _R(a), _R(b)), inside)
+
+    def test_roots_1_to_12(self):
+        f = [Fraction(1)]
+        for r in range(1, 13):
+            f = _pmul(f, [Fraction(1), Fraction(-r)])
+        roots = poly_real_roots([_R(c) for c in f])
+        self.assertEqual([to_ratio(lo) for lo, hi in roots], [(r, 1) for r in range(1, 13)])
+        self.assertTrue(all(lo == hi for lo, hi in roots))
 
 
 def from_int_pair(n):

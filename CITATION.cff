@@ -9,14 +9,14 @@ authors:
     affiliation: "Helsinki Institute of Life Science (HiLIFE), University of Helsinki"
     email: ruslan.kalendar@helsinki.fi
 repository-code: "https://github.com/rkalendar/RegisterAlgebra"
-doi: "10.5281/zenodo.25477268"
+doi: "10.5281/zenodo.21630724"
 identifiers:
-  - type: doi
-    value: "10.5281/zenodo.25477268"
-    description: "Version 1.4.0"
   - type: doi
     value: "10.5281/zenodo.21630724"
     description: "All versions; resolves to the latest one"
+  - type: doi
+    value: "10.5281/zenodo.25477268"
+    description: "Version 1.4.0"
   - type: doi
     value: "10.5281/zenodo.25475297"
     description: "Version 1.3.0"
@@ -43,7 +43,7 @@ keywords:
   - field of fractions
   - reproducible research
 license: MIT
-version: 1.4.0
+version: 1.5.0
 date-released: "2026-12-21"
 preferred-citation:
   type: article

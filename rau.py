@@ -59,6 +59,16 @@ These work on the evaluated integers wherever the page does (floor, long
 division, trial division), which adds further exact integer divisions; there
 is still no floating-point operation in the module.
 
+Version 1.5.  Additions with respect to 1.4, likewise outside the paper:
+  * rank, null_space and solve_general treat a matrix of any shape and any
+    rank: no solution, exactly one, or one solution and a basis of the rest;
+  * poly_add, poly_sub, poly_mul, poly_divmod, poly_derivative and poly_gcd
+    are the arithmetic of polynomials with register fractions as
+    coefficients;
+  * poly_sturm_chain, poly_count_real_roots and poly_real_roots count the
+    real roots of a polynomial by Sturm's theorem and enclose each of them
+    between two fractions.
+
 Supplementary Material S1.  Requires Python >= 3.8; no dependencies.
 """
 
@@ -832,6 +842,312 @@ def poly_rational_roots(coeffs):
     if rest[0] < 0:
         rest = [-v for v in rest]
     return roots, rest
+
+
+# --------------------------------------------------------------------------
+# Applications, continued (version 1.5; interface code, not in the paper)
+# --------------------------------------------------------------------------
+
+# ---- rank, null space and the general solution ---------------------------
+
+def _rectangle(A):
+    rows = [[reduce_fraction(c[0], c[1]) for c in row] for row in A]
+    if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
+        raise ValueError("a matrix is needed: rows of equal length, each with at least one register fraction")
+    return rows
+
+def _reduce(M, nc):
+    """Bring the rows of M, in place, to reduced row echelon form over the
+    first nc columns, and return the pivot columns in order: row i of the
+    result has its leading 1 in column pivots[i], and the rows after the
+    last pivot are zero in the first nc columns.
+
+    A column in which no row from the current one down has a non-zero value
+    is passed over; it belongs to a free unknown.
+    """
+    pivots = []
+    for k in range(nc):
+        rk = len(pivots)
+        pr = next((i for i in range(rk, len(M)) if value(M[i][k][0]) != 0), None)
+        if pr is None:
+            continue
+        M[rk], M[pr] = M[pr], M[rk]
+        piv = M[rk][k]
+        M[rk] = [frac_div(c, piv) for c in M[rk]]
+        for i in range(len(M)):
+            if i != rk and value(M[i][k][0]) != 0:
+                f = M[i][k]
+                M[i] = [frac_sub(c, frac_mul(f, m)) for c, m in zip(M[i], M[rk])]
+        pivots.append(k)
+    return pivots
+
+def _kernel(M, pivots, nc):
+    """One vector for every column without a pivot: 1 in that place and, in
+    the place of each pivot column, the entry of the free column in that
+    pivot's row with its sign changed."""
+    out = []
+    for f in (k for k in range(nc) if k not in pivots):
+        v = [_ZERO] * nc
+        v[f] = _ONE
+        for i, p in enumerate(pivots):
+            if p < f:
+                v[p] = frac_sub(_ZERO, M[i][f])
+        out.append(v)
+    return out
+
+def rank(A):
+    """The rank of a matrix of admissible fractions, of any shape: the number
+    of pivots of the elimination.  It is exact, because a pivot has the
+    value zero exactly or not at all."""
+    M = _rectangle(A)
+    return len(_reduce(M, len(M[0])))
+
+def null_space(A):
+    """A basis of the solutions of A x = 0, as a list of vectors (lists of
+    register fractions).  It has as many vectors as A has columns less its
+    rank, and is empty when only x = 0 solves the system."""
+    M = _rectangle(A)
+    nc = len(M[0])
+    return _kernel(M, _reduce(M, nc), nc)
+
+def solve_general(A, b):
+    """Every solution of A x = b, for a matrix of any shape and any rank.
+
+    Returns None when the system has no solution, and otherwise (x0, basis):
+    one solution x0, in which the free unknowns are 0, and the basis of
+    null_space(A).  The solutions are x0 plus any combination of the basis;
+    the solution is unique exactly when the basis is empty.
+    """
+    M = _rectangle(A)
+    nc = len(M[0])
+    b = [reduce_fraction(c[0], c[1]) for c in b]
+    if len(b) != len(M):
+        raise ValueError("the right-hand side needs one entry for every row")
+    M = [row + [c] for row, c in zip(M, b)]
+    pivots = _reduce(M, nc)
+    if any(value(row[nc][0]) != 0 for row in M[len(pivots):]):
+        return None                    # a row reads 0 = c with c not zero
+    x0 = [_ZERO] * nc
+    for i, p in enumerate(pivots):
+        x0[p] = M[i][nc]
+    return x0, _kernel(M, pivots, nc)
+
+# ---- arithmetic of polynomials -------------------------------------------
+# Coefficients from the highest power down, as above.  A result carries no
+# leading zeros; the zero polynomial is the list [0/1].
+
+def _trim(c):
+    i = 0
+    while i < len(c) - 1 and value(c[i][0]) == 0:
+        i += 1
+    return c[i:]
+
+def _poly(coeffs):
+    c = [reduce_fraction(x[0], x[1]) for x in coeffs]
+    if not c:
+        raise ValueError("a polynomial needs at least one coefficient")
+    return _trim(c)
+
+def _poly_is_zero(c):
+    return len(c) == 1 and value(c[0][0]) == 0
+
+def _poly_addsub(a, b, op):
+    a, b = _poly(a), _poly(b)
+    n = max(len(a), len(b))
+    a = [_ZERO] * (n - len(a)) + a
+    b = [_ZERO] * (n - len(b)) + b
+    return _trim([op(x, y) for x, y in zip(a, b)])
+
+def poly_add(a, b):
+    """The sum of two polynomials, coefficient by coefficient with frac_add."""
+    return _poly_addsub(a, b, frac_add)
+
+def poly_sub(a, b):
+    """The difference of two polynomials."""
+    return _poly_addsub(a, b, frac_sub)
+
+def poly_mul(a, b):
+    """The product of two polynomials: one frac_mul for every pair of
+    coefficients, and the frac_add that collects equal powers."""
+    a, b = _poly(a), _poly(b)
+    out = [None] * (len(a) + len(b) - 1)
+    for i, x in enumerate(a):
+        for j, y in enumerate(b):
+            p = frac_mul(x, y)
+            out[i + j] = p if out[i + j] is None else frac_add(out[i + j], p)
+    return _trim(out)
+
+def poly_divmod(a, b):
+    """Long division: (quotient, remainder) with a = b * quotient + remainder
+    and the remainder of lower degree than b.  ZeroDivisionError when b is
+    the zero polynomial."""
+    a, b = _poly(a), _poly(b)
+    if _poly_is_zero(b):
+        raise ZeroDivisionError("division by the zero polynomial")
+    quo, rem = [], a
+    while len(rem) >= len(b):
+        f = frac_div(rem[0], b[0])
+        quo.append(f)
+        rem = [frac_sub(c, frac_mul(f, b[i])) if i < len(b) and value(f[0]) != 0 else c
+               for i, c in enumerate(rem)][1:]
+        if not rem:
+            break
+    return (_trim(quo) if quo else [_ZERO]), (_trim(rem) if rem else [_ZERO])
+
+def poly_derivative(a):
+    """The derivative of a polynomial."""
+    a = _poly(a)
+    n = len(a) - 1
+    if n == 0:
+        return [_ZERO]
+    return _trim([frac_mul(c, from_ratio(n - i, 1)) for i, c in enumerate(a[:n])])
+
+def poly_gcd(a, b):
+    """The greatest common divisor of two polynomials by Euclid's algorithm,
+    with leading coefficient 1; it is [0/1] only when both are zero.
+    poly_gcd(p, poly_derivative(p)) collects the repeated factors of p."""
+    a, b = _poly(a), _poly(b)
+    while not _poly_is_zero(b):
+        a, b = b, poly_divmod(a, b)[1]
+    if not _poly_is_zero(a):
+        a = [_ONE] + [frac_div(c, a[0]) for c in a[1:]]
+    return a
+
+# ---- real roots by Sturm's theorem ---------------------------------------
+# s is p with its repeated factors divided out.  The sequence s, s', and then
+# each time the remainder of the two before with its sign changed, ends in a
+# constant.  The number of changes of sign along the sequence at a, less the
+# number at b, is the number of real roots in (a, b].  Every sign is the sign
+# of an exact value, so the count is certain.
+
+def poly_sturm_chain(coeffs):
+    """The Sturm sequence of the square-free part of a polynomial, as a list
+    of polynomials; the first is the square-free part itself."""
+    c = _poly(coeffs)
+    if _poly_is_zero(c):
+        raise ValueError("the zero polynomial has every number as a root")
+    g = poly_gcd(c, poly_derivative(c))
+    s = poly_divmod(c, g)[0] if len(g) > 1 else c
+    chain = [s, poly_derivative(s)]
+    while len(chain[-1]) > 1:
+        chain.append([frac_sub(_ZERO, X) for X in poly_divmod(chain[-2], chain[-1])[1]])
+    return chain
+
+def _sign(X):
+    v = value(X[0])                    # X in normal form: the denominator is positive
+    return (v > 0) - (v < 0)
+
+def _changes(signs):
+    n = last = 0
+    for v in signs:
+        if v:
+            n += last != 0 and v != last
+            last = v
+    return n
+
+def _changes_at(chain, x):
+    """Changes of sign of the sequence at the ratio x = (p, q), or at minus
+    or plus infinity when x is -1 or 1."""
+    if x == -1 or x == 1:
+        return _changes([_sign(p[0]) * (-1 if x < 0 and (len(p) - 1) % 2 else 1) for p in chain])
+    X = from_ratio(x[0], x[1])
+    return _changes([_sign(_horner(p, X)[-1]) for p in chain])
+
+def poly_count_real_roots(coeffs, lo=None, hi=None):
+    """The number of distinct real roots of a polynomial that lie in (lo, hi]:
+    above lo and not above hi.  lo and hi are admissible fractions; None
+    stands for minus and plus infinity, so that without them the function
+    counts all the real roots.  A repeated root counts once."""
+    chain = poly_sturm_chain(coeffs)
+    if lo is not None and hi is not None and frac_cmp(lo, hi) > 0:
+        raise ValueError("the interval needs lo <= hi")
+    return (_changes_at(chain, -1 if lo is None else to_ratio(lo))
+            - _changes_at(chain, 1 if hi is None else to_ratio(hi)))
+
+def _between(a, b, fn, fd):
+    """a + (b - a) * fn/fd for two ratios, in lowest terms."""
+    p, q = a[0] * b[1] * (fd - fn) + b[0] * a[1] * fn, a[1] * b[1] * fd
+    g = _gcd(p, q)
+    return p // g, q // g
+
+def _splits():
+    yield 1, 2
+    k = 1
+    while True:
+        yield k, 2 * k + 1
+        k += 1
+
+def _isolate(chain):
+    """Open intervals (lo, hi), as pairs of ratios in increasing order, each
+    holding exactly one real root of chain[0]; no end of an interval is a
+    root.  Every root lies inside (-B, B), where B is twice the largest of
+    the roots |a_i / a_0|^(1/i), rounded up to a power of two."""
+    s = chain[0]
+    R = [to_ratio(c) for c in s]
+    B = 1
+    for i, (p, q) in enumerate(R):
+        if i and p:
+            while B ** i * q * abs(R[0][0]) < abs(p) * R[0][1]:
+                B *= 2
+    B *= 2
+    at = lambda x: _sign(_horner(s, from_ratio(x[0], x[1]))[-1])
+    cells = []
+    def split(lo, hi, vlo, vhi):
+        if vlo - vhi == 0:
+            return
+        if vlo - vhi == 1:
+            cells.append((lo, hi))
+            return
+        for fn, fd in _splits():       # a point of division must not be a root itself
+            m = _between(lo, hi, fn, fd)
+            if at(m) != 0:
+                break
+        vm = _changes_at(chain, m)
+        split(lo, m, vlo, vm)
+        split(m, hi, vm, vhi)
+    split((-B, 1), (B, 1), _changes_at(chain, (-B, 1)), _changes_at(chain, (B, 1)))
+    return cells
+
+def poly_real_roots(coeffs, digits=7):
+    """Every distinct real root of a polynomial, in increasing order, each
+    enclosed between two fractions.
+
+    Returns a list of (lo, hi), register fractions in normal form.  For a
+    rational root lo and hi are both the root itself.  Any other root lies
+    strictly between lo and hi, with hi - lo < 1/10**digits; the interval is
+    found by halving, and the sign of the polynomial at each midpoint is
+    exact.  Nothing is approximated: the two fractions are a proof that the
+    root is where they say.
+    """
+    if not _is_int(digits) or digits < 0:
+        raise ValueError("digits must be an int, not negative")
+    chain = poly_sturm_chain(coeffs)
+    s = chain[0]
+    try:
+        known = [to_ratio(X) for X, _ in poly_rational_roots(s)[0]]
+    except ValueError:                 # coefficients too large to split: halving still finds the roots
+        known = []
+    less = lambda a, b: a[0] * b[1] < b[0] * a[1]
+    at = lambda x: _sign(_horner(s, from_ratio(x[0], x[1]))[-1])
+    scale, out = 10 ** digits, []
+    for lo, hi in _isolate(chain):
+        exact = next((r for r in known if less(lo, r) and less(r, hi)), None)
+        if exact is None:
+            slo = at(lo)
+            while (hi[0] * lo[1] - lo[0] * hi[1]) * scale >= hi[1] * lo[1]:
+                m = _between(lo, hi, 1, 2)
+                sm = at(m)
+                if sm == 0:
+                    exact = m
+                    break
+                if sm == slo:
+                    lo = m
+                else:
+                    hi = m
+        if exact is not None:
+            lo = hi = exact
+        out.append((from_ratio_reduced(*lo), from_ratio_reduced(*hi)))
+    return out
 
 
 if __name__ == "__main__":
