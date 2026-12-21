@@ -45,7 +45,7 @@ This code accompanies the manuscript:
 | `rau_bits.py`, `bench_bits.py`, `tests/test_rau_bits.py` | Shift-and-mask variants of the register operations, their benchmark and their tests — not part of the paper, see [below](#beyond-the-paper-shifts-masks-and-machine-words) |
 | `rau_word.c` | The same operations in C with every register held in one 64-bit machine word — not part of the paper |
 | `results/bench_bits_log.txt`, `results/rau_word_log.txt` | Output of the two benchmarks above |
-| `docs/index.html` | Interactive demonstration page, a single self-contained file; published with GitHub Pages at <https://rkalendar.github.io/RegisterAlgebra/> |
+| `docs/index.html` | Interactive demonstration page, a single self-contained file; published with GitHub Pages at <https://rkalendar.github.io/RegisterAlgebra/>, see [below](#the-demonstration-page) |
 
 Requires Python ≥ 3.8. There are no dependencies beyond the standard library.
 Continuous integration runs the worked example, the test suite, and experiments
@@ -155,6 +155,42 @@ The decimal separator may be a point or a comma. A `float` argument raises
 including one in exponent notation such as `"1e5"`, raises `ValueError`. An
 irrational number has no such fraction and can enter only through a rational
 approximation: `"3.14159"` is the fraction 314159/100000, not π.
+
+## The demonstration page
+
+`docs/index.html` is a single self-contained file that runs the algorithms in
+the browser on `BigInt`; it is served at
+<https://rkalendar.github.io/RegisterAlgebra/> and needs no installation. It is
+an illustration, not part of the paper, and its JavaScript is a separate
+transcription of the algorithms, not `rau.py`.
+
+| Section of the page | What it shows |
+| --- | --- |
+| Encode an integer | The canonical pair of any integer, with the operations it costs |
+| Compute with fractions | One operation on two values, traced step by step: cross-products, formulas (7a)–(7d), evaluation and cancellation by the gcd, with the operation count. The result can be sent back to the first field to continue |
+| Chain the operations | A whole expression, such as `(1/3 + 1/6) × 2`, evaluated one operation at a time by Algorithm 3; nothing is rounded between the steps. It accepts `+ − × ÷` (or `*` and `/`), brackets, integers, fractions and decimals, up to 12 operations |
+| The representative matters | Non-canonical pairs, normalisation in register space, and the growth of the raw product |
+| Why reduction is not optional | Register size of a harmonic sum with and without reduction |
+| Checks running in this page | A reduced version of the validation, about 447,000 checks, run in the visitor's browser |
+
+A decimal typed into the page is read by the rule of the
+[previous section](#decimal-input), or exactly as written if that is selected.
+In an expression a fraction written without spaces, `3/4`, is one number, except
+directly after a division sign, so that `1 / 2/3` keeps its usual meaning
+`(1 ÷ 2) ÷ 3`.
+
+Under an exact result the page prints two more lines:
+
+- **the decimal expansion**, obtained by long division of the two integers after
+  the computation is over, with the repeating block in brackets: 1/7 is
+  `0.(142857)`, 5/6 is `0.8(3)`;
+- **the same computation in double precision**, each operand first rounded to
+  the nearest double, together with the exact distance between that outcome and
+  the true value. For `0.1 + 0.2 − 0.3` the exact value is 0 and the double is
+  `5.551115123125783e-17`.
+
+The second line is the only place where the page uses floating point for a
+value (the chart is the other use); the register arithmetic above it does not.
 
 ## Reproducing the results of the paper
 
