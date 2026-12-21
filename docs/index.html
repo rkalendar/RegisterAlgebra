@@ -123,6 +123,15 @@
   .said{font-family:var(--cond);font-size:.85rem;color:var(--ink-soft);align-self:center;min-height:1.2em}
   .field.wide input{width:100%;box-sizing:border-box}
   .err{color:var(--mark);font-family:var(--cond);font-size:.85rem;margin:.4rem 0 0;min-height:1.2em}
+  .hist{display:flex;flex-wrap:wrap;gap:.4rem .5rem;align-items:center;margin:0 0 1.2rem}
+  .hist:empty{display:none}
+  .hist .cap{font-family:var(--cond);font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-right:.2rem}
+  .hist button{font-family:var(--mono);font-size:.8rem;font-weight:400;letter-spacing:0;text-transform:none;padding:.22rem .55rem;
+    max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hist button:hover .dim{color:inherit}
+  .export{display:block;width:100%;box-sizing:border-box;margin:0 0 1.2rem;font-family:var(--mono);font-size:.8rem;line-height:1.5;
+    color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:2px;padding:.7rem .8rem;resize:vertical}
+  .export[hidden]{display:none}
 
   /* ---------- panels ---------- */
   /* a pair of long registers does not wrap: it scrolls inside its panel instead of widening the page */
@@ -280,6 +289,7 @@
   <div class="sec-head"><h2>Chain the operations</h2><span class="ref">§8 algorithm 3, step after step</span></div>
   <p class="sec-lede">A whole expression can be evaluated in one go. Each operation is carried out by Algorithm 3, and its reduced result, still a register fraction, is the operand of the next one; nothing is rounded between the steps. Write + − × ÷ (or * and /) and brackets, and ^ for a power with a whole exponent, as in (2/3)^5 or 2^-3; a power is computed by repeated squaring, every product by Algorithm 3. A number may be an integer, a fraction such as 3/4, or a decimal, which is read as the setting above prescribes; 0.1(6) is accepted here too. Copy link puts the example into the address of the page, so that it can be passed on.</p>
   <p class="sec-lede">Under the exact value the page writes it out in other forms, all obtained from the two integers once the computation is over: as a decimal, as a continued fraction with its convergents, and as a sum of unit fractions. It also repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
+  <p class="sec-lede">A value can be given a name and used again, as in a = 1/3; a + a × 2. The parts are separated by semicolons and the last one gives the result. The last part may also be a comparison, such as 1/3 + 1/6 = 1/2 or 22/7 &gt; 3.14159: it is settled by cross-multiplication, as in the section above, and answered true or false. To compare a lone variable write ==, since a = … sets it. The expressions evaluated during a visit are listed under the field, and a click puts one back. Copy as text and Copy as LaTeX give the whole trace in a form that can be pasted into a note or a paper.</p>
 
   <div class="controls">
     <div class="field wide">
@@ -288,9 +298,13 @@
     </div>
     <button id="ex-go" type="button">Evaluate</button>
     <button id="ex-link" type="button" class="ghost">Copy link</button>
+    <button id="ex-text" type="button" class="ghost">Copy as text</button>
+    <button id="ex-latex" type="button" class="ghost">Copy as LaTeX</button>
     <span class="said" id="ex-said" role="status"></span>
   </div>
   <p class="err" id="ex-err" role="status"></p>
+  <div class="hist" id="ex-hist"></div>
+  <textarea class="export" id="ex-export" rows="9" readonly hidden spellcheck="false" aria-label="The trace, ready to be copied"></textarea>
 
   <div class="panel" id="ex-out"></div>
   <div class="tally" id="ex-tally"></div>
@@ -713,13 +727,14 @@ function doubleHTML(p, q, x){
     esc(String(best)) + ", so accuracy was lost along the way)</span>";
 }
 const FLOAT_OP = {add:(a, b) => a + b, sub:(a, b) => a - b, mul:(a, b) => a * b, div:(a, b) => a / b};
+const writtenRows = (p, q, x) =>
+  [["as a mixed number", mixedHTML(p, q)], ["as a decimal", decimalHTML(p, q)], ["as a continued fraction", cfHTML(p, q)],
+   ["as unit fractions", unitHTML(p, q)], ["in double precision", doubleHTML(p, q, x)]].filter(r => r[1] !== null);
 const WRITTEN_NOTE = "These forms are derived from the two integers of the result after the computation is over. The decimal is their long division. The continued fraction is the record of the Euclidean algorithm on them, and its convergents are the best approximations by fractions of smaller denominator, the ones the reading of a decimal chooses from. The unit fractions are the greedy expansion: the largest one that fits is taken each time. The double-precision line repeats the computation in binary floating point, each operand first rounded to the nearest double, and states exactly how far the outcome lies from the value above.";
 function writtenOutHTML(p, q, x){
   const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span class='reg wrapok'>" + v + "</span></div>";
   return "<div class='step'><div class='step-title'>The same value, written out</div><div class='step-rows'>" +
-    [["as a mixed number", mixedHTML(p, q)], ["as a decimal", decimalHTML(p, q)], ["as a continued fraction", cfHTML(p, q)],
-     ["as unit fractions", unitHTML(p, q)], ["in double precision", doubleHTML(p, q, x)]]
-      .filter(r => r[1] !== null).map(r => row(r[0], r[1])).join("") +
+    writtenRows(p, q, x).map(r => row(r[0], r[1])).join("") +
     "</div><p class='step-note'>" + esc(WRITTEN_NOTE) + "</p></div>";
 }
 const tallyHTML = t =>
@@ -773,44 +788,77 @@ function tracedOp(op, X, Y, t){
   return {raw:[num, den], R:[cCanon(nv / g, t), cCanon(dv / g, t)]};
 }
 
-const EXPR_HELP = "Write numbers joined by + − × ÷ or ^, with brackets where needed, for example (1/3 + 1/6) × 2.";
+const EXPR_HELP = "Write numbers joined by + − × ÷ or ^, with brackets where needed, for example (1/3 + 1/6) × 2. A value can be named first, a = 1/3; a + 1, and the last part may be a comparison, 1/3 + 1/6 = 1/2.";
 const EXPR_OPS = {"+":"add", "⊕":"add", "-":"sub", "−":"sub", "–":"sub", "⊖":"sub",
                   "*":"mul", "×":"mul", "·":"mul", "⊗":"mul", "/":"div", "÷":"div", ":":"div", "⊘":"div"};
 const MAX_STEPS = 12;
-/* Grammar: sum = product {(+|−) product}; product = unary {(×|÷) unary}; unary = [−] unary | power;
-   power = primary [^ unary]; primary = number | ( sum ). So −2^2 is −(2^2) and 2^3^2 is 2^(3^2).
+/* Grammar: program = statement {; statement}; statement = name = sum | sum [relation sum];
+   sum = product {(+|−) product}; product = unary {(×|÷) unary}; unary = [−] unary | power;
+   power = primary [^ unary]; primary = number | name | ( sum ). So −2^2 is −(2^2) and 2^3^2 is 2^(3^2).
    A fraction written without spaces, 3/4, is one number, except straight after a division sign,
-   so that 1 / 2/3 keeps its usual meaning (1 ÷ 2) ÷ 3. */
+   so that 1 / 2/3 keeps its usual meaning (1 ÷ 2) ÷ 3. A statement that opens with a name and a
+   single = sets a variable, so a comparison of a lone variable is written with ==. Only the last
+   statement gives the result, and only it may be a comparison. */
+const EXPR_RELS = {"<=":"le", ">=":"ge", "==":"eq", "!=":"ne", "<":"lt", ">":"gt", "=":"eq", "≤":"le", "≥":"ge", "≠":"ne"};
+const REL_SIGN = {lt:"<", gt:">", eq:"=", le:"≤", ge:"≥", ne:"≠"};
+const REL_HOLDS = {lt:c => c < 0, gt:c => c > 0, eq:c => c === 0, le:c => c <= 0, ge:c => c >= 0, ne:c => c !== 0};
 function parseExpr(s){
   const txt = String(s).trim();
   if (!txt) throw new Error(EXPR_HELP);
   if (txt.length > 200) throw new Error("Keep the expression under 200 characters.");
-  const toks = [];
+  const all = [];
   for (let i = 0; i < txt.length; ){
     const c = txt[i];
     if (/\s/.test(c)){ i++; continue; }
-    const rest = txt.slice(i), last = toks[toks.length - 1];
+    const rest = txt.slice(i), last = all[all.length - 1], two = rest.slice(0, 2);
     const afterDiv = last && last.t === "op" && last.op === "div";
     const m = rest.match(/^\d*[.,]\d*\(\d+\)/) || rest.match(/^\d*[.,]\d+/) || (!afterDiv && rest.match(/^\d+\/\d+(?![.,\d])/)) || rest.match(/^\d+/);
-    if (m){ toks.push({t:"num", text:m[0]}); i += m[0].length; }
-    else if (c === "^"){ toks.push({t:"op", op:"pow"}); i++; }
-    else if (rest.startsWith("**")){ toks.push({t:"op", op:"pow"}); i += 2; }
-    else if (c === "(" || c === ")"){ toks.push({t:c}); i++; }
-    else if (EXPR_OPS[c]){ toks.push({t:"op", op:EXPR_OPS[c]}); i++; }
+    const w = !m && rest.match(/^[\p{L}_][\p{L}\p{N}_]*/u);
+    if (m){ all.push({t:"num", text:m[0]}); i += m[0].length; }
+    else if (w){
+      if (w[0].length > 20) throw new Error("Keep the name of a variable to 20 characters.");
+      all.push({t:"name", text:w[0]}); i += w[0].length;
+    }
+    else if (c === "^"){ all.push({t:"op", op:"pow"}); i++; }
+    else if (two === "**"){ all.push({t:"op", op:"pow"}); i += 2; }
+    else if (c === ";"){ all.push({t:";"}); i++; }
+    else if (EXPR_RELS[two]){ all.push({t:"rel", rel:EXPR_RELS[two], text:two}); i += 2; }
+    else if (EXPR_RELS[c]){ all.push({t:"rel", rel:EXPR_RELS[c], text:c}); i++; }
+    else if (c === "(" || c === ")"){ all.push({t:c}); i++; }
+    else if (EXPR_OPS[c]){ all.push({t:"op", op:EXPR_OPS[c]}); i++; }
     else throw new Error("The character “" + c + "” is not understood. " + EXPR_HELP);
   }
+  const groups = [[]];
+  for (const k of all){ if (k.t === ";") groups.push([]); else groups[groups.length - 1].push(k); }
+  if (groups.length > 1 && !groups[groups.length - 1].length) groups.pop();      // a closing semicolon is allowed
+  if (groups.some(g => !g.length)) throw new Error("A semicolon stands where an expression is expected.");
+  return groups.map((g, gi) => {
+    let name = null, toks = g;
+    if (g.length >= 2 && g[0].t === "name" && g[1].t === "rel" && g[1].text === "="){ name = g[0].text; toks = g.slice(2); }
+    else if (gi < groups.length - 1)
+      throw new Error("Only the last part gives the result. Each part before it must set a variable, as in a = 1/3; a + 1.");
+    const st = parseStatement(toks);
+    if (name !== null && st.rel) throw new Error("A variable holds a value, not a comparison.");
+    return {name, tree:st.tree, rel:st.rel, right:st.right};
+  });
+}
+function parseStatement(toks){
   let pos = 0;
   const isOp = (...ops) => pos < toks.length && toks[pos].t === "op" && ops.includes(toks[pos].op);
+  const isRel = () => pos < toks.length && toks[pos].t === "rel";
   function primary(){
     const k = toks[pos++];
     if (!k) throw new Error("The expression stops where a value is expected.");
     if (k.t === "num") return {num:k.text};
+    if (k.t === "name") return {v:k.text};
     if (k.t === "("){
       const e = sum();
+      if (isRel()) throw new Error("A comparison cannot stand inside brackets.");
       if (pos >= toks.length || toks[pos].t !== ")") throw new Error("A closing bracket is missing.");
       pos++; return e;
     }
-    throw new Error(k.t === ")" ? "A bracket closes where a value is expected." : "Two operation signs stand next to each other.");
+    throw new Error(k.t === ")" ? "A bracket closes where a value is expected."
+      : k.t === "rel" ? "A comparison sign stands where a value is expected." : "Two operation signs stand next to each other.");
   }
   function unary(){
     if (isOp("add")){ pos++; return unary(); }
@@ -831,80 +879,225 @@ function parseExpr(s){
   function product(){ let e = unary();   while (isOp("mul", "div")){ const op = toks[pos++].op; e = {op, L:e, R:unary()}; }   return e; }
   function sum(){     let e = product(); while (isOp("add", "sub")){ const op = toks[pos++].op; e = {op, L:e, R:product()}; } return e; }
   const tree = sum();
+  let rel = null, right = null;
+  if (isRel()){ rel = toks[pos++].rel; right = sum(); }
   if (pos < toks.length)
-    throw new Error(toks[pos].t === ")" ? "A bracket closes that was never opened." : "An operation sign is missing between two values.");
-  return tree;
+    throw new Error(toks[pos].t === ")" ? "A bracket closes that was never opened."
+      : toks[pos].t === "rel" ? "Only one comparison sign is allowed." : "An operation sign is missing between two values.");
+  return {tree, rel, right};
 }
+const fullRatio = r => r[1] === ONE ? r[0].toString() : r[0] + "/" + r[1];
 function evalExpr(text, mode){
-  const tree = parseExpr(text), t = tally(), steps = [], decs = [];
+  const prog = parseExpr(text), t = tally(), steps = [], decs = [], log = [], env = new Map();
   function walk(n){
     if (n.num !== undefined){
       const inp = parseInput(n.num, mode);
       if (inp.dec && !decs.some(d => d.text === inp.text)) decs.push(inp);
       const r = toRatio(inp.X);
-      return {X:inp.X, d:nearestDouble(r[0], r[1]), label:plainRatio(r)};
+      return {X:inp.X, d:nearestDouble(r[0], r[1]), r, label:plainRatio(r), txt:fullRatio(r)};
+    }
+    if (n.v !== undefined){
+      const e = env.get(n.v);
+      if (!e) throw new Error("The variable “" + n.v + "” has no value yet. Set it first, as in " + n.v + " = 1/3; " + n.v + " + 1.");
+      return {X:e.X, d:e.d, r:e.r, label:"<span class='dim'>" + esc(n.v) + " =</span> " + plainRatio(e.r), txt:n.v + " = " + fullRatio(e.r)};
     }
     const L = walk(n.L), R = walk(n.R);
+    const done = (X, d) => {
+      const r = toRatio(X);
+      log.push({step:steps.length - 1});
+      return {X, d, r, label:"<span class='dim'>step " + steps.length + ":</span> " + ratioHTML(X), txt:"step " + steps.length + ": " + fullRatio(r)};
+    };
+    if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable.");
     if (n.op === "pow"){
-      const [ep, eq] = toRatio(R.X);
+      const [ep, eq] = R.r;
       if (eq !== ONE) throw new Error("An exponent must be a whole number; this one is " + ep + "/" + eq + ".");
       if (ep > MAX_EXPONENT || ep < -MAX_EXPONENT) throw new Error("Keep an exponent between −" + MAX_EXPONENT + " and " + MAX_EXPONENT + ".");
-      if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable.");
       let o;
       try{ o = tracedPow(L.X, ep, t); }
       catch(e){ throw new Error(e.message === ZERO_DIV ? "Division by zero in step " + (steps.length + 1) + ": a negative power of zero." : e.message); }
       steps.push({op:"pow", L, R, n:ep, sq:o.sq, mu:o.mu, res:o.R});
-      return {X:o.R, d:Math.pow(L.d, Number(ep)),
-              label:"<span class='dim'>step " + steps.length + ":</span> " + ratioHTML(o.R)};
+      return done(o.R, Math.pow(L.d, Number(ep)));
     }
-    if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable.");
     if (n.op === "div" && value(R.X[0]) === ZERO)
       throw new Error("Division by zero in step " + (steps.length + 1) + ": the divisor has value zero.");
     const o = tracedOp(n.op, L.X, R.X, t);
     steps.push({op:n.op, L, R, raw:o.raw, res:o.R});
-    return {X:o.R, d:FLOAT_OP[n.op](L.d, R.d),
-            label:"<span class='dim'>step " + steps.length + ":</span> " + ratioHTML(o.R)};
+    return done(o.R, FLOAT_OP[n.op](L.d, R.d));
   }
-  const top = walk(tree);
-  return {steps, decs, t, X:top.X, d:top.d};
+  let top = null, cmp = null;
+  for (const st of prog){
+    const before = steps.length, L = walk(st.tree);
+    if (st.rel){
+      const R = walk(st.right);
+      const t1 = cRegMul(L.X[0], R.X[1], t), t2 = cRegMul(R.X[0], L.X[1], t);
+      const v1 = cValue(t1, t), v2 = cValue(t2, t);
+      const flip = (cValue(L.X[1], t) < ZERO) !== (cValue(R.X[1], t) < ZERO);
+      const f = fracCmp(L.X, R.X), c = f < 0 ? -1 : f > 0 ? 1 : 0;
+      cmp = {L, R, rel:st.rel, c, holds:REL_HOLDS[st.rel](c), t1, t2, v1, v2, flip};
+    } else if (st.name !== null){
+      env.set(st.name, L);
+      log.push({set:st.name, r:L.r});
+      if (steps.length > before) steps[steps.length - 1].sets = st.name;
+    }
+    top = L;
+  }
+  return {text:String(text).trim(), mode, steps, decs, t, log, vars:[...env].map(([name, e]) => ({name, X:e.X, r:e.r})),
+          cmp, X:cmp ? null : top.X, d:cmp ? NaN : top.d};
 }
-function runExpr(){
+const actualSign = c => c < 0 ? "<" : c > 0 ? ">" : "=";
+const times = (k, w) => k + " " + w + (k === 1 ? "" : "s");
+const squaringText = s => (s.n < ZERO ? "the base is turned over, then " : "") +
+  (s.sq + s.mu === 0 ? "no product is needed" : times(s.sq, "squaring") + " and " + times(s.mu, "multiplication") + ", each by formula (7c) and reduced");
+
+/* the expressions evaluated during this visit; nothing is stored once the page is closed */
+const exprHistory = [];
+let lastExpr = null;
+const shortResult = r => {
+  if (r.cmp) return r.cmp.holds ? "true" : "false";
+  const s = fullRatio(toRatio(r.X));
+  return s.length > 34 ? s.slice(0, 14) + "…" + s.slice(-8) : s;
+};
+function renderHistory(){
+  document.getElementById("ex-hist").innerHTML = !exprHistory.length ? "" :
+    "<span class='cap'>Earlier in this visit</span>" +
+    exprHistory.map((h, i) => "<button type='button' class='ghost' data-i='" + i + "' title='Put this expression back'>" +
+      esc(h.text) + " <span class='dim'>→ " + esc(h.out) + "</span></button>").join("") +
+    "<button type='button' class='ghost' data-clear='1'>Clear</button>";
+}
+function runExpr(record){
   const err = document.getElementById("ex-err");
   const box = document.getElementById("ex-out");
   const tallyBox = document.getElementById("ex-tally");
   err.textContent = "";
   document.getElementById("ex-said").textContent = "";
+  document.getElementById("ex-export").hidden = true;
+  lastExpr = null;
   let r;
   try{ r = evalExpr(document.getElementById("ex-in").value, document.getElementById("decmode").value); }
   catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
+  lastExpr = r;
+  if (record === true){
+    const at = exprHistory.findIndex(h => h.text === r.text);
+    if (at >= 0) exprHistory.splice(at, 1);
+    exprHistory.unshift({text:r.text, out:shortResult(r)});
+    if (exprHistory.length > 10) exprHistory.pop();
+    renderHistory();
+  }
 
   const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span>" + v + "</span></div>";
-  const step = (title, rows, note) => "<div class='step'><div class='step-title'>" + esc(title) + "</div><div class='step-rows'>" +
+  const step = (title, rows, note, mark) => "<div class='step" + (mark ? " is-mark" : "") + "'><div class='step-title'>" + esc(title) + "</div><div class='step-rows'>" +
     rows.join("") + "</div>" + (note ? "<p class='step-note'>" + esc(note) + "</p>" : "") + "</div>";
   const out = [];
   if (r.decs.length)
     out.push(step("Read the decimals as fractions of integers",
       r.decs.map(d => row("decimal", "<span class='reg'>" + decimalRowHTML(d) + "</span>")),
       "Each decimal is read once, before the arithmetic, by the rule of the section above. Every step below is exact for the fractions shown here."));
-  if (!r.steps.length)
+  if (!r.steps.length && !r.cmp)
     out.push(step("The value as a register fraction", [row("value", fracHTML(r.X))], "There is no operation to carry out."));
-  const times = (k, w) => k + " " + w + (k === 1 ? "" : "s");
-  r.steps.forEach((s, i) => out.push(step("Step " + (i + 1) + " of " + r.steps.length, s.op === "pow" ? [
+  r.steps.forEach((s, i) => out.push(step("Step " + (i + 1) + " of " + r.steps.length, (s.op === "pow" ? [
     row("operation", "<span class='reg wrapok'>" + s.L.label + " &nbsp;^&nbsp; " + s.R.label + "</span>"),
-    row("repeated squaring", "<span class='reg wrapok dim'>" +
-      (s.n < ZERO ? "the base is turned over, then " : "") +
-      (s.sq + s.mu === 0 ? "no product is needed" : times(s.sq, "squaring") + " and " + times(s.mu, "multiplication") + ", each by formula (7c) and reduced") + "</span>"),
+    row("repeated squaring", "<span class='reg wrapok dim'>" + squaringText(s) + "</span>"),
     row("reduced", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
   ] : [
     row("operation", "<span class='reg wrapok'>" + s.L.label + " &nbsp;" + OP_SIGN[s.op] + "&nbsp; " + s.R.label + "</span>"),
     row("raw, formula " + OP_FORMULA[s.op], fracHTML(s.raw)),
     row("reduced", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
-  ])));
-  const [p, q] = toRatio(r.X);
-  box.innerHTML = out.join("") +
-    "<div class='result'><span class='lbl'>Exact value</span><span class='val'>" + ratioHTML(r.X) + "</span></div>" +
-    writtenOutHTML(p, q, r.d);
+  ]).concat(s.sets ? [row("kept as", "<span class='reg'>" + esc(s.sets) + "</span>")] : []))));
+  if (r.vars.length)
+    out.push(step("Variables", r.vars.map(v => row(v.name, fracHTML(v.X) + " <span class='reg'>&nbsp;= " + ratioHTML(v.X) + "</span>")),
+      "A variable keeps the register fraction it was given, so using it again costs nothing and loses nothing."));
+  if (r.cmp){
+    const c = r.cmp;
+    out.push(step("Cross-multiply", [
+      row("left ⊗ denominator of right", regHTML(c.t1)),
+      row("right ⊗ denominator of left", regHTML(c.t2))
+    ], "The two sides are compared without a division: the same two register products as in an addition, 7 MUL + 2 ADD each."));
+    out.push(step("Evaluate and compare", [
+      row("left product", clip(c.v1)),
+      row("right product", clip(c.v2)),
+      row("denominators", "<span class='dim'>" + (c.flip ? "values of opposite sign: the order of the two products is reversed"
+                                                         : "values of the same sign: the order of the two products is the order of the two sides") + "</span>"),
+      row("asked", "<span class='reg wrapok'>" + c.L.label + " &nbsp;" + REL_SIGN[c.rel] + "&nbsp; " + c.R.label + "</span>")
+    ], "The two sides are equal exactly when the two products have the same value; this is relation (6b).", true));
+    box.innerHTML = out.join("") +
+      "<div class='result'><span class='lbl'>" + (c.holds ? "True" : "False") + "</span><span class='val'>" +
+        ratioHTML(c.L.X) + " &nbsp;" + esc(actualSign(c.c)) + "&nbsp; " + ratioHTML(c.R.X) + "</span></div>";
+  } else {
+    const [p, q] = toRatio(r.X);
+    box.innerHTML = out.join("") +
+      "<div class='result'><span class='lbl'>Exact value</span><span class='val'>" + ratioHTML(r.X) + "</span></div>" +
+      writtenOutHTML(p, q, r.d);
+  }
   tallyBox.innerHTML = tallyHTML(r.t);
+}
+
+/* ---------------- the trace as text and as LaTeX ---------------- */
+const plainText = h => h.replace(/<sup>(.*?)<\/sup>/g, "^$1").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ")
+  .replace(/&#(\d+);/g, (m, c) => String.fromCodePoint(+c)).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+  .replace(/\s+/g, " ").trim();
+const regText = R => "⟨" + R[0] + ", " + R[1] + "⟩";
+const fracText = X => regText(X[0]) + " / " + regText(X[1]);
+function traceText(r){
+  const L = ["Register Algebra: " + r.text.replace(/\s+/g, " "),
+             "A register ⟨a, b⟩ stands for the integer 2a + 3b. A fraction is written numerator / denominator, and both are registers.", ""];
+  for (const d of r.decs) L.push("The decimal " + d.text + " is read as " + fullRatio(toRatio(d.X)));
+  if (r.decs.length) L.push("");
+  for (const e of r.log){
+    if (e.set !== undefined){ L.push(e.set + " = " + fullRatio(e.r)); continue; }
+    const s = r.steps[e.step];
+    L.push("Step " + (e.step + 1) + " of " + r.steps.length + ": " + s.L.txt + "  " + OP_SIGN[s.op] + "  " + s.R.txt);
+    L.push(s.op === "pow" ? "  repeated squaring: " + squaringText(s) : "  raw, formula " + OP_FORMULA[s.op] + ": " + fracText(s.raw));
+    L.push("  reduced: " + fracText(s.res) + " = " + fullRatio(toRatio(s.res)));
+  }
+  if (r.cmp){
+    const c = r.cmp;
+    L.push("Compare: " + c.L.txt + "  " + REL_SIGN[c.rel] + "  " + c.R.txt,
+           "  left product:  " + regText(c.t1) + " = " + c.v1,
+           "  right product: " + regText(c.t2) + " = " + c.v2,
+           "", "Relation: " + fullRatio(c.L.r) + " " + actualSign(c.c) + " " + fullRatio(c.R.r),
+           "The statement is " + (c.holds ? "true." : "false."));
+  } else {
+    const [p, q] = toRatio(r.X);
+    if (!r.steps.length) L.push("Value: " + fracText(r.X));
+    L.push("", "Exact value: " + fullRatio([p, q]));
+    for (const [k, h] of writtenRows(p, q, r.d)) L.push("  " + k + ": " + plainText(h));
+  }
+  L.push("", "Integer operations: MUL " + r.t.MUL + ", ADD " + r.t.ADD + ", DIV " + r.t.DIV + ", MOD " + r.t.MOD);
+  return L.join("\n");
+}
+const texRatio = r => r[1] === ONE ? r[0].toString() : (r[0] < ZERO ? "-" : "") + "\\frac{" + (r[0] < ZERO ? -r[0] : r[0]) + "}{" + r[1] + "}";
+const texArg = r => r[0] < ZERO ? "\\left(" + texRatio(r) + "\\right)" : texRatio(r);
+const texReg = R => "\\langle " + R[0] + ",\\," + R[1] + "\\rangle";
+const texFrac = X => "\\frac{" + texReg(X[0]) + "}{" + texReg(X[1]) + "}";
+const texName = n => "\\mathit{" + n.replace(/_/g, "\\_") + "}";
+const TEX_OP = {add:"\\oplus", sub:"\\ominus", mul:"\\otimes", div:"\\oslash"};
+function traceLatex(r){
+  const rows = [];
+  for (const e of r.log){
+    if (e.set !== undefined){ rows.push(texName(e.set) + " &= " + texRatio(e.r)); continue; }
+    const s = r.steps[e.step], res = texFrac(s.res) + " = " + texRatio(toRatio(s.res));
+    rows.push(s.op === "pow"
+      ? "\\left(" + texRatio(s.L.r) + "\\right)^{" + s.n + "} &= " + res + " && \\text{repeated squaring, (7c)}"
+      : texArg(s.L.r) + " " + TEX_OP[s.op] + " " + texArg(s.R.r) + " &= " + texFrac(s.raw) + " = " + res + " && \\text{" + OP_FORMULA[s.op] + "}");
+  }
+  if (r.cmp){
+    const c = r.cmp;
+    rows.push("\\varphi" + texReg(c.t1) + " &= " + c.v1, "\\varphi" + texReg(c.t2) + " &= " + c.v2,
+      texRatio(c.L.r) + " &" + actualSign(c.c) + " " + texRatio(c.R.r) + " && \\text{the statement is " + (c.holds ? "true" : "false") + "}");
+  } else if (!r.steps.length) rows.push(texRatio(toRatio(r.X)) + " &= " + texFrac(r.X));
+  return "% Register Algebra: " + r.text.replace(/\s+/g, " ") + "\n" +
+    "% needs amsmath; a register <a, b> stands for the integer 2a + 3b, which \\varphi gives\n" +
+    "\\begin{align*}\n" + rows.join(" \\\\\n") + "\n\\end{align*}";
+}
+function exportTrace(kind){
+  const said = document.getElementById("ex-said"), ta = document.getElementById("ex-export");
+  if (!lastExpr){ said.textContent = "Evaluate an expression first."; return; }
+  const text = kind === "latex" ? traceLatex(lastExpr) : traceText(lastExpr);
+  ta.value = text; ta.hidden = false;
+  const byHand = "The text is in the box below; select it and copy.";
+  const clip_ = typeof navigator !== "undefined" && navigator.clipboard;
+  if (clip_ && clip_.writeText) clip_.writeText(text).then(() => { said.textContent = "Copied; the text is also in the box below."; }, () => { said.textContent = byHand; });
+  else said.textContent = byHand;
 }
 
 /* ---------------- an example in the address of the page ----------------
@@ -1260,7 +1453,7 @@ const CHECKS = [
   {id:"diff",  what:"Differential test against an independent BigInt rational: Algorithm 3, lazy (7a)–(7d), equality, re-encoded operands; zero numerators included, and a quotient multiplied back by its divisor", n:0},
   {id:"dom",   what:"Domain: denominators (3k, −2k) with value zero are rejected; representatives of zero behave as zero; division by a value of zero is rejected", n:0},
   {id:"dec",   what:"Decimal input: p/q with q ≤ 31, rounded and truncated to 4, 6 and 9 digits, is read back as p/q; read exactly, the same digits give n/10^d", n:0},
-  {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; whole powers against repeated multiplication; a continued fraction, its last convergent and a sum of unit fractions give back the value; the double nearest to p/q and its exact value as a fraction", n:0}
+  {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; whole powers against repeated multiplication; variables; comparisons inside an expression against the cross-product of the integers; the trace exported as text and as LaTeX; a continued fraction, its last convergent and a sum of unit fractions give back the value; the double nearest to p/q and its exact value as a fraction", n:0}
 ];
 function renderChecks(){
   document.getElementById("checks").innerHTML = CHECKS.map(c =>
@@ -1539,6 +1732,45 @@ function runChecks(){
       n++;
     }
     for (const bad of ["2^", "^2", "2^(1/2)", "0^0", "0^-1", "2^513", "2^-513", "2^0.5"]){ if (!refuses(bad)) ok = false; n++; }
+    /* variables */
+    for (const [txt, p, q] of [["a = 1/3; a + a × 2", 1n, 1n], ["x = 2; y = x^3; y - x", 6n, 1n], ["a = 1; a = a + 1; a", 2n, 1n],
+        ["a = 1/2", 1n, 2n], ["a = 1/3; b = a; a + b;", 2n, 3n], ["half = 0.5; half^2", 1n, 4n], ["x_1 = 3; -x_1", -3n, 1n],
+        ["a = 2; (a + 1)/a", 3n, 2n], ["т = 0.(3); т × 3", 1n, 1n]]){
+      const got = toRatio(evalExpr(txt, "nearest").X);
+      if (got[0] !== p || got[1] !== q) ok = false;
+      n++;
+    }
+    for (const bad of ["a + 1", "a =", "a = 1;; a", ";", "1 = 2 = 3", "(1 = 1)", "a = 1 < 2", "1 < 2; 3", "2a", "1 <", "< 1", "a = 1; b",
+        "abcdefghijklmnopqrstuvwxyz = 1", "a = 1; a ^ (1/2)", "a = 0; 1/a"]){ if (!refuses(bad)) ok = false; n++; }
+    /* comparisons: every relation against the sign of the integer cross-product */
+    const RELS = [["<", "lt"], [">", "gt"], ["=", "eq"], ["<=", "le"], [">=", "ge"], ["!=", "ne"], ["≤", "le"], ["≥", "ge"], ["≠", "ne"], ["==", "eq"]];
+    for (let i = 0; i < 1500; i++){
+      const p1 = BigInt(pick(41) - 20), q1 = BigInt(pick(12) + 1), p2 = BigInt(pick(41) - 20), q2 = BigInt(pick(12) + 1);
+      const [sym, rel] = RELS[pick(RELS.length)];
+      const d = p1 * q2 - p2 * q1, c = d < ZERO ? -1 : d > ZERO ? 1 : 0;
+      const r = evalExpr(p1 + "/" + q1 + " " + sym + " (" + p2 + "/" + q2 + ")", "exact");
+      if (!r.cmp || r.cmp.c !== c || r.cmp.holds !== REL_HOLDS[rel](c) || r.X !== null) ok = false;
+      n += 2;
+    }
+    for (const [txt, want] of [["1/3 + 1/6 = 1/2", true], ["a = 1/3; a == 1/3", true], ["0.1 + 0.2 = 0.3", true], ["0.1 + 0.2 != 0.3", false],
+        ["2^10 > 1000", true], ["22/7 < 3.14159", false], ["x = 2; y = x^3; y - x ≥ 6", true], ["1/-2 < 1/3", true], ["1/-2 > 1/-3", false]]){
+      if (evalExpr(txt, "exact").cmp.holds !== want) ok = false;
+      n++;
+    }
+    /* the exported trace: plain text without markup, LaTeX with balanced groups */
+    const bal = (str, a, b) => str.split(a).length === str.split(b).length;
+    for (const txt of ["(1/3 + 1/6) × 2", "a = 2/3; a^5 - 1/-7", "0.1 + 0.2 = 0.3", "5", "x = 1/2; x >= 0.5(0)", "(3/2)^-40 × 0.(142857)"]){
+      const r = evalExpr(txt, "nearest"), T = traceText(r), X = traceLatex(r);
+      if (/<\/?[a-z]|&[a-z#]/.test(T) || !T.startsWith("Register Algebra: " + txt)) ok = false;
+      if (!bal(X, "{", "}") || !bal(X, "\\left", "\\right") || !X.includes("\\begin{align*}") || !X.endsWith("\\end{align*}")) ok = false;
+      n += 2;
+    }
+    {
+      const r = evalExpr("1/3 + 1/6", "exact"), T = traceText(r), X = traceLatex(r);
+      if (!T.includes("Step 1 of 1: 1/3  ⊕  1/6") || !T.includes(" = 1/2") || !T.includes("Exact value: 1/2")) ok = false;
+      if (!X.includes("\\frac{1}{3} \\oplus \\frac{1}{6} &= ") || !X.includes("= \\frac{1}{2} && \\text{(7a)}")) ok = false;
+      n += 2;
+    }
     /* continued fractions and unit fractions */
     for (let qi = 1; qi <= 90; qi++) for (let pi = -qi - 5; pi <= 3 * qi; pi += 1 + (qi > 30 ? 2 : 0)){
       const [p, q] = refNorm(BigInt(pi), BigInt(qi));
@@ -1612,8 +1844,17 @@ if (linked){
   const sec = document.getElementById(linked).closest("section");
   if (sec && sec.scrollIntoView) sec.scrollIntoView();
 }
-document.getElementById("ex-go").addEventListener("click", runExpr);
-document.getElementById("ex-in").addEventListener("keydown", e => { if (e.key === "Enter") runExpr(); });
+document.getElementById("ex-go").addEventListener("click", () => runExpr(true));
+document.getElementById("ex-text").addEventListener("click", () => exportTrace("text"));
+document.getElementById("ex-latex").addEventListener("click", () => exportTrace("latex"));
+document.getElementById("ex-hist").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.clear){ exprHistory.length = 0; renderHistory(); return; }
+  const h = exprHistory[Number(b.dataset.i)];
+  if (h){ document.getElementById("ex-in").value = h.text; runExpr(true); }
+});
+document.getElementById("ex-in").addEventListener("keydown", e => { if (e.key === "Enter") runExpr(true); });
 
 document.getElementById("pair-go").addEventListener("click", runPair);
 ["pa","pb"].forEach(id => document.getElementById(id)
