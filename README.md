@@ -362,14 +362,14 @@ latest is version 1.3.0 (GitHub release `v1.3.0`):
 
 > Kalendar, R. (2026). *RegisterAlgebra: reference implementation of exact
 > register arithmetic* (Version 1.3.0) [Computer software]. Zenodo.
-> https://doi.org/10.5281/zenodo.21630724
+> https://doi.org/10.5281/zenodo.25475297
 
 https://doi.org/10.5281/zenodo.21630724 stands for all versions and resolves to
 the latest one.
 
 | Version | Released | DOI | What changed |
 | --- | --- | --- | --- |
-| 1.3.0 | 2026-12-21 | [10.5281/zenodo.21630724](https://doi.org/10.5281/zenodo.21630724) (all versions) | Algorithms 1–3 unchanged. Added: `frac_pow`; `continued_fraction`, `convergents` and `from_continued_fraction`. The [demonstration page](#the-demonstration-page) gained whole powers, variables and comparisons inside an expression, the continued fraction, mixed number and unit fractions of a result, the list of earlier expressions, and the trace as text or LaTeX |
+| 1.3.0 | 2026-12-21 | [10.5281/zenodo.25475297](https://doi.org/10.5281/zenodo.25475297) | Algorithms 1–3 unchanged. Added: `frac_pow`; `continued_fraction`, `convergents` and `from_continued_fraction`. The [demonstration page](#the-demonstration-page) gained whole powers, variables and comparisons inside an expression, the continued fraction, mixed number and unit fractions of a result, the list of earlier expressions, and the trace as text or LaTeX |
 | 1.2.0 | 2026-12-21 | [10.5281/zenodo.25473950](https://doi.org/10.5281/zenodo.25473950) | Algorithms 1–3 unchanged. Added: the [decimal reader](#decimal-input), including repeating decimals; `frac_cmp`; the shift-and-mask and machine-word variants of [Beyond the paper](#beyond-the-paper-shifts-masks-and-machine-words). The [demonstration page](#the-demonstration-page) gained decimal input, expressions, comparison, written-out results and example links |
 | 1.1.0 | 2026-11-22 | [10.5281/zenodo.24434511](https://doi.org/10.5281/zenodo.24434511) | The version described in the revised manuscript: admissibility by value, normalisation in register space, explicit invariants |
 | 1.0.0 | 2026-07-27 | [10.5281/zenodo.21630725](https://doi.org/10.5281/zenodo.21630725) | First archived version |
