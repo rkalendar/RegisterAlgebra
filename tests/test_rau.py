@@ -112,6 +112,81 @@ class IntegerHomomorphism(unittest.TestCase):
         self.assertEqual(seen[:3], [(2, -1), (8, -5), (128, -85)])
 
 
+def _theta(X):
+    """The embedding of Proposition 3: (a, b) -> (2a, 2a + 3b)."""
+    return (2 * X[0], value(X))
+
+
+class RawRingEmbedding(unittest.TestCase):
+    """Proposition 3 (Section 5.3): the raw pairs with formulas (4) and (5)
+    embed in Z x Z, with componentwise operations, as the pairs (x, y) with
+    x even and x = y (mod 3)."""
+
+    def test_theta_is_a_ring_homomorphism(self):
+        regs = [(a, b) for a in range(-8, 9) for b in range(-8, 9)]
+        for X in regs:
+            tx = _theta(X)
+            for Y in regs:
+                ty = _theta(Y)
+                self.assertEqual(_theta(reg_add(X, Y)), (tx[0] + ty[0], tx[1] + ty[1]))
+                self.assertEqual(_theta(reg_sub(X, Y)), (tx[0] - ty[0], tx[1] - ty[1]))
+                self.assertEqual(_theta(reg_mul(X, Y)), (tx[0] * ty[0], tx[1] * ty[1]))
+        rng = random.Random(SEED + 18)
+        for _ in range(2000):
+            X = (rng.getrandbits(128) - 2 ** 127, rng.getrandbits(128) - 2 ** 127)
+            Y = (rng.getrandbits(128) - 2 ** 127, rng.getrandbits(128) - 2 ** 127)
+            tx, ty = _theta(X), _theta(Y)
+            self.assertEqual(_theta(reg_mul(X, Y)), (tx[0] * ty[0], tx[1] * ty[1]))
+
+    def test_theta_is_injective_with_image_of_index_6(self):
+        regs = [(a, b) for a in range(-40, 41) for b in range(-40, 41)]
+        image = {_theta(X) for X in regs}
+        self.assertEqual(len(image), len(regs))                  # injective
+        box = [(x, y) for x in range(-30, 30) for y in range(-30, 30)]
+        for x, y in box:                                         # every pre-image of the box lies in regs
+            self.assertEqual((x, y) in image, x % 2 == 0 and (y - x) % 3 == 0)
+        self.assertEqual(6 * sum(1 for P in box if P in image), len(box))
+        for x, y in box:                                         # the pre-image, when there is one
+            if (x, y) in image:
+                self.assertEqual(_theta((x // 2, (y - x) // 3)), (x, y))
+
+    def test_closed_form_of_a_raw_product(self):
+        # X_1 (x) ... (x) X_n = (A/2, (N - A)/3), A the product of the 2a_i, N the product of the values
+        rng = random.Random(SEED + 19)
+        for _ in range(3000):
+            pairs = [(rng.randint(-30, 30), rng.randint(-30, 30)) for _ in range(rng.randint(1, 9))]
+            acc, A, N = pairs[0], 2 * pairs[0][0], value(pairs[0])
+            for X in pairs[1:]:
+                acc, A, N = reg_mul(acc, X), A * 2 * X[0], N * value(X)
+            self.assertEqual((A % 2, (N - A) % 3), (0, 0))
+            self.assertEqual(acc, (A // 2, (N - A) // 3))
+
+    def test_growth_is_the_power_of_the_second_homomorphism(self):
+        acc = (-1, 1)                                            # kappa(1), psi = -2
+        for k in range(1, 13):
+            acc = reg_mul(acc, acc)
+            self.assertEqual(2 * acc[0], (-2) ** (2 ** k))
+            self.assertEqual(acc[0], 2 ** (2 ** k - 1))
+        acc = (-2, 1)                                            # kappa(-1), psi = -4
+        for n in range(2, 60):
+            acc = reg_mul(acc, (-2, 1))
+            self.assertEqual(2 * acc[0], (-4) ** n)
+            self.assertEqual(acc[0], (-1) ** n * 2 ** (2 * n - 1))
+            self.assertEqual(value(acc), (-1) ** n)
+            self.assertEqual(abs(acc[0]).bit_length(), 2 * n)
+
+    def test_no_identity_and_zero_divisors(self):
+        regs = [(a, b) for a in range(-30, 31) for b in range(-30, 31)]
+        for E in regs:                                           # the first register of a product is even
+            self.assertNotEqual(reg_mul(E, (1, 0)), (1, 0))
+        for X in regs:                                           # (1/2, 0) would be the identity: (1, 0) doubles
+            self.assertEqual(reg_mul((1, 0), X), reg_add(X, X))
+        self.assertEqual(reg_mul((3, -2), (0, 1)), (0, 0))       # zero divisors: neither factor is (0, 0)
+        for k in range(-20, 21):
+            for b in range(-20, 21):                             # kernel of phi times kernel of psi
+                self.assertEqual(reg_mul((3 * k, -2 * k), (0, b)), (0, 0))
+
+
 class RationalArithmetic(unittest.TestCase):
     def test_section_9_trace(self):
         r = frac_mul(frac_add(from_ratio(1, 3), from_ratio(1, 6)), from_int_pair(2))
