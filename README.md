@@ -44,6 +44,7 @@ This code accompanies the manuscript:
 | `results/section11_reference_log.txt` | Frozen output of the full experiment suite, as reported in the paper |
 | `rau_bits.py`, `bench_bits.py`, `tests/test_rau_bits.py` | Shift-and-mask variants of the register operations, their benchmark and their tests — not part of the paper, see [below](#beyond-the-paper-shifts-masks-and-machine-words) |
 | `rau_word.c` | The same operations in C with every register held in one 64-bit machine word — not part of the paper |
+| `rau_frac.c`, `tests/test_rau_frac.py` | The rational layer and the additions of version 1.4 in C on 64-bit words, with checked overflow, and the test that compares it with `rau.py` — not part of the paper, added after release 1.4.0 |
 | `results/bench_bits_log.txt`, `results/rau_word_log.txt` | Output of the two benchmarks above |
 | `docs/index.html` | Interactive demonstration page, a single self-contained file; published with GitHub Pages at <https://rkalendar.github.io/RegisterAlgebra/>, see [below](#the-demonstration-page) |
 
@@ -334,7 +335,25 @@ python3 bench_bits.py                                        # about four minute
 gcc -O2 -fno-tree-vectorize -o rau_word rau_word.c && ./rau_word   # about one minute, x86-64
 ```
 
-Both programs verify their variants against the reference before timing
+**C: `rau_frac.c`.** Added after release 1.4.0. Where `rau_word.c` times the
+integer operations, this file carries the rest of `rau.py` over to 64-bit
+words: Algorithm 3 with reduction, `frac_cmp` and `frac_pow`, and the additions
+of version 1.4 — the functions, `expansion`, prime factors, `solve_linear`,
+`determinant`, `inverse`, `poly_eval` and `poly_rational_roots`. It is plain C99
+and builds with gcc, clang or MSVC. Every addition and multiplication is
+checked: an operation whose exact result does not fit in a word sets an error
+flag instead of wrapping around. Until that happens the registers are exactly
+those of `rau.py`, which `tests/test_rau_frac.py` verifies on about 7,300 test
+vectors. The range ends soon: with the reduction after every addition, the
+harmonic number H₄₃ is the last whose computation fits, where `rau.py` has no
+limit.
+
+```bash
+cc -O2 -o rau_frac rau_frac.c && ./rau_frac                  # self-test, and where the range ends
+python3 -m unittest tests.test_rau_frac                      # the C vectors against rau.py
+```
+
+The two benchmarks verify their variants against the reference before timing
 anything: `rau_word` checks 13.8 million cases against the native result, and
 `./rau_word --dump` prints vectors that can be compared with `rau.py`. The
 figures above were measured on the machine named at the head of each log in
@@ -395,14 +414,14 @@ latest is version 1.4.0 (GitHub release `v1.4.0`):
 
 > Kalendar, R. (2026). *RegisterAlgebra: reference implementation of exact
 > register arithmetic* (Version 1.4.0) [Computer software]. Zenodo.
-> https://doi.org/10.5281/zenodo.21630724
+> https://doi.org/10.5281/zenodo.25477268
 
 https://doi.org/10.5281/zenodo.21630724 stands for all versions and resolves to
 the latest one.
 
 | Version | Released | DOI | What changed |
 | --- | --- | --- | --- |
-| 1.4.0 | 2026-12-21 | [10.5281/zenodo.21630724](https://doi.org/10.5281/zenodo.21630724) (all versions) | Algorithms 1–3 unchanged. Added to `rau.py`, so that it is level with the demonstration page: the functions `frac_abs`, `frac_floor`, `frac_ceil`, `frac_min`, `frac_max`, `frac_gcd`, `frac_lcm`, `frac_sum` and `frac_prod`; `expansion` in any base; prime factors; `solve_linear`, `determinant` and `inverse`; `poly_eval` and `poly_rational_roots`. The [demonstration page](#the-demonstration-page) gained binary and hexadecimal expansions, prime factors, functions, sums and products, a chart of register length, linear systems with determinant and inverse, polynomials, and a dark theme |
+| 1.4.0 | 2026-12-21 | [10.5281/zenodo.25477268](https://doi.org/10.5281/zenodo.25477268) | Algorithms 1–3 unchanged. Added to `rau.py`, so that it is level with the demonstration page: the functions `frac_abs`, `frac_floor`, `frac_ceil`, `frac_min`, `frac_max`, `frac_gcd`, `frac_lcm`, `frac_sum` and `frac_prod`; `expansion` in any base; prime factors; `solve_linear`, `determinant` and `inverse`; `poly_eval` and `poly_rational_roots`. The [demonstration page](#the-demonstration-page) gained binary and hexadecimal expansions, prime factors, functions, sums and products, a chart of register length, linear systems with determinant and inverse, polynomials, and a dark theme |
 | 1.3.0 | 2026-12-21 | [10.5281/zenodo.25475297](https://doi.org/10.5281/zenodo.25475297) | Algorithms 1–3 unchanged. Added: `frac_pow`; `continued_fraction`, `convergents` and `from_continued_fraction`. The [demonstration page](#the-demonstration-page) gained whole powers, variables and comparisons inside an expression, the continued fraction, mixed number and unit fractions of a result, the list of earlier expressions, and the trace as text or LaTeX |
 | 1.2.0 | 2026-12-21 | [10.5281/zenodo.25473950](https://doi.org/10.5281/zenodo.25473950) | Algorithms 1–3 unchanged. Added: the [decimal reader](#decimal-input), including repeating decimals; `frac_cmp`; the shift-and-mask and machine-word variants of [Beyond the paper](#beyond-the-paper-shifts-masks-and-machine-words). The [demonstration page](#the-demonstration-page) gained decimal input, expressions, comparison, written-out results and example links |
 | 1.1.0 | 2026-11-22 | [10.5281/zenodo.24434511](https://doi.org/10.5281/zenodo.24434511) | The version described in the revised manuscript: admissibility by value, normalisation in register space, explicit invariants |
