@@ -107,6 +107,7 @@ integer* is a tuple `(a, b)`; a *register fraction* is a tuple of two of them.
 | Integers (Algorithm 1) | `value`, `canonicalize`, `reg_add`, `reg_sub`, `reg_mul` | Formulas (1), (3)–(5); thirteen lines in total. `reg_mul` returns the raw, generally non-canonical product |
 | Normalisation (Algorithm 2) | `normalize`, `reg_mul_norm`, `gcd`, `reduce_fraction`, `is_admissible`, `is_normal` | `normalize` works in register space, formula (3d), without evaluating the pair; `reduce_fraction` evaluates the pair, strictly for cancellation, and rejects zero-valued denominators |
 | Rationals (Algorithm 3) | `frac_add`, `frac_sub`, `frac_mul`, `frac_div`, `frac_eq` | Formulas (6b), (7a)–(7d); any admissible operands in, normal form out |
+| Order | `frac_cmp` | Added after release 1.1.0. Returns −1, 0 or 1 from the two cross-products of (6b); no quotient is formed and nothing is reduced. Denominators of negative value are allowed |
 | Lazy variants | `frac_add_lazy`, `frac_sub_lazy`, `frac_mul_lazy`, `frac_div_lazy` | The same formulas without reduction — the growth studied by `e4`; zero-valued denominators and zero divisors are rejected here too |
 | Classical variants (Section 11.4) | `frac_add_opt`, `frac_sub_opt`, `frac_mul_opt`, `frac_div_opt` | Decode the registers, run Knuth's algorithm with input-side cancellation on plain integers, re-encode. They do **not** execute formulas (7a)–(7d) and require operands in normal form |
 | Constructors | `from_int`, `from_ratio`, `from_ratio_reduced`, `as_ratio`, `to_ratio` | Interface code, not part of the operation set. `from_ratio` encodes verbatim (unreduced); `from_ratio_reduced` returns normal form, like `Fraction(p, q)` |
@@ -142,6 +143,7 @@ the condition fails, the decimal is kept as written.
 | `"0.3"` | 3/10 | one digit does not single out 1/3 |
 | `"3.14159"` | 314159/100000 | the nearest candidate, 355/113, needs 113² ≤ 10⁴ |
 | `"12.125"` | 97/8 | already the simplest fraction in its interval |
+| `"0.1(6)"`, `"0.(142857)"`, `"0.(9)"` | 1/6, 1/7, 1 | a repeating block in brackets: an exact value, whatever `nearest` is |
 
 - `from_decimal(text, nearest=True)` returns a register fraction in normal form.
 - `decimal_to_ratio(text, nearest=True)` returns the reduced pair `(p, q)` with
@@ -177,7 +179,7 @@ A decimal typed into the page is read by the rule of the
 [previous section](#decimal-input), or exactly as written if that is selected.
 A repeating decimal may be typed with its block in brackets, `0.1(6)` or
 `0.(142857)`; it is an exact fraction and is read as such in either setting
-(`from_decimal` in `rau.py` does not accept this notation).
+(`from_decimal` in `rau.py` reads the same notation).
 In an expression a fraction written without spaces, `3/4`, is one number, except
 directly after a division sign, so that `1 / 2/3` keeps its usual meaning
 `(1 ÷ 2) ÷ 3`.

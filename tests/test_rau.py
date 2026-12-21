@@ -19,7 +19,7 @@ from rau import (value, canonicalize, normalize, reg_mul_norm, gcd,
                  frac_add_lazy, frac_sub_lazy, frac_mul_lazy, frac_div_lazy,
                  frac_add_opt, frac_sub_opt, frac_mul_opt, frac_div_opt,
                  from_int, from_ratio, from_ratio_reduced, as_ratio, to_ratio,
-                 simplest_between, decimal_to_ratio, from_decimal)
+                 simplest_between, decimal_to_ratio, from_decimal, frac_cmp)
 
 SEED = 20260713
 
@@ -295,9 +295,67 @@ class DecimalInput(unittest.TestCase):
     def test_rejects_floats_and_garbage(self):
         with self.assertRaises(TypeError):
             decimal_to_ratio(0.5)
-        for bad in ("", "-", ".", "1.", "1.2.3", "1e5", "abc", "--1", "1/3"):
+        for bad in ("", "-", ".", "1.", "1.2.3", "1e5", "abc", "--1", "1/3",
+                    "0.(", "0.()", "0.(3", "0.1(6)7", "1(6)", "(3)", "0.((3))",
+                    "0.(3)(3)", "0.(-3)", "0.(3.1)"):
             with self.assertRaises(ValueError):
                 decimal_to_ratio(bad)
+
+    def test_repeating_examples(self):
+        for text, want in (("0.1(6)", (1, 6)), ("0.(3)", (1, 3)), (".(3)", (1, 3)),
+                           ("0,(142857)", (1, 7)), ("0.(9)", (1, 1)), ("0.4(9)", (1, 2)),
+                           ("-2.5(0)", (-5, 2)), ("1.(142857)", (8, 7)),
+                           ("0.(0)", (0, 1)), ("-0.(0)", (0, 1)), ("12.34(56)", (61111, 4950)),
+                           ("+0.08(3)", (1, 12))):
+            for nearest in (True, False):          # an exact value either way
+                self.assertEqual(decimal_to_ratio(text, nearest), want, text)
+            self.assertEqual(to_ratio(from_decimal(text)), want, text)
+
+    def test_repeating_expansion_gives_back_the_fraction(self):
+        for q in range(1, 150):
+            for p in range(-q - 3, 2 * q + 1, 1 + (q > 40) * 3):
+                a, r, seen, digits = abs(p) // q, abs(p) % q, {}, ""
+                while r and r not in seen:         # long division up to the period
+                    seen[r] = len(digits)
+                    r *= 10
+                    digits += str(r // q)
+                    r %= q
+                start = seen[r] if r else len(digits)
+                text = "%s%d.%s(%s)" % ("-" if p < 0 else "", a, digits[:start],
+                                        digits[start:] or "0")
+                self.assertEqual(decimal_to_ratio(text),
+                                 Fraction(p, q).as_integer_ratio(), text)
+
+
+class Order(unittest.TestCase):
+    def test_examples(self):
+        third, half = from_ratio(1, 3), from_ratio(1, 2)
+        self.assertEqual(frac_cmp(third, half), -1)
+        self.assertEqual(frac_cmp(half, third), 1)
+        self.assertEqual(frac_cmp(from_ratio(2, 6), third), 0)
+        self.assertEqual(frac_cmp(from_ratio(-1, 2), from_ratio(-1, 3)), -1)
+        self.assertEqual(frac_cmp(from_ratio(1, -6), from_decimal("0.1(6)")), -1)
+
+    def test_agrees_with_fraction(self):
+        rng = random.Random(SEED + 6)
+        for _ in range(4000):
+            p, r = rng.randint(-40, 40), rng.randint(-40, 40)
+            q, s = (rng.choice((-1, 1)) * rng.randint(1, 40) for _ in range(2))
+            F, G = Fraction(p, q), Fraction(r, s)
+            want = (F > G) - (F < G)
+            X, Y = from_ratio(p, q), from_ratio(r, s)
+            k, m = rng.randint(-5, 5), rng.randint(-5, 5)   # other pairs, same values
+            X2 = ((X[0][0] + 3 * k, X[0][1] - 2 * k), (X[1][0] + 3 * m, X[1][1] - 2 * m))
+            self.assertEqual(frac_cmp(X, Y), want, (p, q, r, s))
+            self.assertEqual(frac_cmp(Y, X), -want, (p, q, r, s))
+            self.assertEqual(frac_cmp(X2, Y), want, (p, q, r, s))
+            self.assertEqual(frac_cmp(X, Y) == 0, frac_eq(X, Y))
+
+    def test_rejects_zero_valued_denominators(self):
+        bad, half = ((1, 0), (3, -2)), from_ratio(1, 2)
+        for args in ((bad, half), (half, bad)):
+            with self.assertRaises(ZeroDivisionError):
+                frac_cmp(*args)
 
     def test_arithmetic_on_decimals(self):
         r = frac_add(from_decimal("0.333333"), from_decimal("0.166667"))
