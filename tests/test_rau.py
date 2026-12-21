@@ -20,7 +20,10 @@ from rau import (value, canonicalize, normalize, reg_mul_norm, gcd,
                  frac_add_opt, frac_sub_opt, frac_mul_opt, frac_div_opt,
                  from_int, from_ratio, from_ratio_reduced, as_ratio, to_ratio,
                  simplest_between, decimal_to_ratio, from_decimal, frac_cmp,
-                 frac_pow, continued_fraction, convergents, from_continued_fraction)
+                 frac_pow, continued_fraction, convergents, from_continued_fraction,
+                 frac_abs, frac_floor, frac_ceil, frac_min, frac_max, frac_gcd, frac_lcm,
+                 frac_sum, frac_prod, expansion, is_probable_prime, factorize, frac_factors,
+                 solve_linear, determinant, inverse, poly_eval, poly_rational_roots)
 
 SEED = 20260713
 
@@ -476,6 +479,302 @@ class ContinuedFractions(unittest.TestCase):
             convergents([1, 2.0])
         with self.assertRaises(ZeroDivisionError):
             continued_fraction(((1, 0), (3, -2)))
+
+
+def _F(X):
+    """A register fraction as a fractions.Fraction, the independent reference."""
+    p, q = to_ratio(X)
+    return Fraction(p, q)
+
+
+def _R(f):
+    f = Fraction(f)
+    return from_ratio(f.numerator, f.denominator)
+
+
+class Functions(unittest.TestCase):
+    def test_examples(self):
+        self.assertEqual(to_ratio(frac_abs(from_ratio(3, -4))), (3, 4))
+        self.assertEqual(frac_floor(from_ratio(7, 2)), 3)
+        self.assertEqual(frac_floor(from_ratio(-7, 2)), -4)
+        self.assertEqual(frac_ceil(from_ratio(7, 2)), 4)
+        self.assertEqual(frac_ceil(from_ratio(-7, 2)), -3)
+        self.assertEqual(frac_floor(from_ratio(6, 3)), 2)
+        self.assertEqual(frac_ceil(from_ratio(6, -3)), -2)
+        self.assertEqual(to_ratio(frac_min(_R("1/2"), _R("1/3"), _R("2/5"))), (1, 3))
+        self.assertEqual(to_ratio(frac_max(from_ratio(1, -2), from_ratio(1, -3))), (-1, 3))
+        self.assertEqual(to_ratio(frac_gcd(from_int_pair(12), from_int_pair(18))), (6, 1))
+        self.assertEqual(to_ratio(frac_lcm(from_int_pair(4), from_int_pair(6))), (12, 1))
+        self.assertEqual(to_ratio(frac_gcd(_R("1/2"), _R("1/3"))), (1, 6))
+        self.assertEqual(to_ratio(frac_lcm(_R("1/2"), _R("1/3"))), (1, 1))
+        self.assertEqual(to_ratio(frac_gcd(from_int_pair(0), from_int_pair(0))), (0, 1))
+        self.assertEqual(to_ratio(frac_gcd(from_int_pair(0), from_int_pair(-5))), (5, 1))
+        self.assertEqual(to_ratio(frac_lcm(from_int_pair(0), from_int_pair(5))), (0, 1))
+        self.assertEqual(to_ratio(frac_gcd(*map(from_int_pair, (-12, 18, 30)))), (6, 1))
+        self.assertEqual(to_ratio(frac_lcm(*map(from_int_pair, (2, 3, 4)))), (12, 1))
+
+    def test_against_fraction(self):
+        rng = random.Random(SEED + 9)
+        for _ in range(3000):
+            a = Fraction(rng.randint(-60, 60), rng.randint(1, 24))
+            b = Fraction(rng.randint(-60, 60), rng.randint(1, 24))
+            X = from_ratio(a.numerator * 3, a.denominator * 3)        # not reduced
+            Y = from_ratio(-b.numerator, -b.denominator)              # negative denominator
+            self.assertEqual(_F(frac_abs(X)), abs(a))
+            self.assertTrue(is_normal(frac_abs(X)))
+            self.assertEqual(frac_floor(X), a.numerator // a.denominator)
+            self.assertEqual(frac_ceil(Y), -((-b.numerator) // b.denominator))
+            self.assertEqual(_F(frac_min(X, Y)), min(a, b))
+            self.assertEqual(_F(frac_max(X, Y)), max(a, b))
+            g, m = frac_gcd(X, Y), frac_lcm(X, Y)
+            self.assertTrue(is_normal(g) and is_normal(m))
+            self.assertEqual(_F(g) * _F(m), abs(a * b))               # gcd . lcm = |a b|
+            if _F(g):
+                self.assertEqual((a / _F(g)).denominator, 1)
+                self.assertEqual((b / _F(g)).denominator, 1)
+                self.assertEqual(gcd((a / _F(g)).numerator, (b / _F(g)).numerator), 1)
+
+    def test_sums_and_products(self):
+        self.assertEqual(to_ratio(frac_sum([])), (0, 1))
+        self.assertEqual(to_ratio(frac_prod([])), (1, 1))
+        self.assertEqual(to_ratio(frac_sum(from_ratio(1, k) for k in range(1, 5))), (25, 12))
+        self.assertEqual(to_ratio(frac_prod(from_int_pair(k) for k in range(1, 6))), (120, 1))
+        # 1/(1.2) + ... + 1/(n(n+1)) = n/(n+1)
+        for n in range(1, 80):
+            self.assertEqual(to_ratio(frac_sum(from_ratio(1, k * (k + 1)) for k in range(1, n + 1))), (n, n + 1))
+        # the thirtieth harmonic number, as on the demonstration page
+        self.assertEqual(to_ratio(frac_sum(from_ratio(1, k) for k in range(1, 31))),
+                         (9304682830147, 2329089562800))
+        rng = random.Random(SEED + 10)
+        for _ in range(300):
+            fs = [Fraction(rng.randint(-30, 30), rng.randint(1, 30)) for _ in range(rng.randint(0, 12))]
+            self.assertEqual(_F(frac_sum(map(_R, fs))), sum(fs, Fraction(0)))
+            prod = Fraction(1)
+            for f in fs:
+                prod *= f
+            self.assertEqual(_F(frac_prod(map(_R, fs))), prod)
+
+
+class Expansions(unittest.TestCase):
+    def test_examples(self):
+        self.assertEqual(expansion(from_ratio(1, 6)), (False, 0, [1, 6], 1))
+        self.assertEqual(expansion(from_ratio(-7, 4)), (True, 1, [7, 5], 0))
+        self.assertEqual(expansion(from_ratio(5, 1)), (False, 5, [], 0))
+        self.assertEqual(expansion(from_ratio(1, 7)), (False, 0, [1, 4, 2, 8, 5, 7], 6))
+        self.assertEqual(expansion(from_ratio(1, 10), base=2), (False, 0, [0, 0, 0, 1, 1], 4))
+        self.assertEqual(expansion(from_ratio(255, 16), base=16), (False, 15, [15], 0))
+        self.assertEqual(expansion(from_ratio(1, 7), limit=3), (False, 0, [1, 4, 2], None))
+
+    def test_round_trip(self):
+        rng = random.Random(SEED + 11)
+        for _ in range(1500):
+            f = Fraction(rng.randint(-5000, 5000), rng.randint(1, 600))
+            base = rng.choice((2, 3, 10, 16))
+            neg, whole, digits, period = expansion(_R(f), base)
+            head = digits[:len(digits) - period]
+            v = Fraction(whole)
+            for i, d in enumerate(head):
+                self.assertTrue(0 <= d < base)
+                v += Fraction(d, base ** (i + 1))
+            if period:
+                block = 0
+                for d in digits[len(head):]:
+                    block = block * base + d
+                v += Fraction(block, (base ** period - 1) * base ** len(head))
+            self.assertEqual(-v if neg else v, f, (f, base))
+
+    def test_rejected_arguments(self):
+        for bad in (1, 0, -10, 2.0, True):
+            with self.assertRaises(ValueError):
+                expansion(from_ratio(1, 3), base=bad)
+        with self.assertRaises(ZeroDivisionError):
+            expansion(((1, 0), (3, -2)))
+
+
+class PrimeFactors(unittest.TestCase):
+    def test_examples(self):
+        self.assertEqual(factorize(1), ([], 1))
+        self.assertEqual(factorize(1024), ([(2, 10)], 1))
+        self.assertEqual(factorize(600851475143), ([(71, 1), (839, 1), (1471, 1), (6857, 1)], 1))
+        self.assertEqual(factorize(2 ** 61 - 1), ([(2 ** 61 - 1, 1)], 1))
+        big = (2 ** 31 - 1) * (2 ** 61 - 1)                # two primes beyond the bound
+        self.assertEqual(factorize(big), ([], big))
+        self.assertEqual(factorize(12 * big), ([(2, 2), (3, 1)], big))
+        self.assertEqual(frac_factors(from_ratio(32, 243)), (1, [(2, 5), (3, -5)], (1, 1)))
+        self.assertEqual(frac_factors(from_ratio(-12, 35)), (-1, [(2, 2), (3, 1), (5, -1), (7, -1)], (1, 1)))
+        self.assertEqual(frac_factors(from_ratio(6, 6)), (1, [], (1, 1)))
+
+    def test_products_and_primality(self):
+        rng = random.Random(SEED + 12)
+        sieve = [True] * 3000
+        for i in range(2, 3000):
+            if sieve[i]:
+                for j in range(i * i, 3000, i):
+                    sieve[j] = False
+            self.assertEqual(is_probable_prime(i), sieve[i], i)
+        for n in list(range(1, 400)) + [rng.randint(1, 10 ** 9) for _ in range(300)]:
+            factors, rest = factorize(n)
+            prod = rest
+            for p, e in factors:
+                self.assertTrue(is_probable_prime(p))
+                prod *= p ** e
+            self.assertEqual(prod, n)
+            self.assertEqual(rest, 1)
+            self.assertEqual(factors, sorted(factors))
+        for carmichael in (561, 1105, 1729, 41041, 825265, 321197185):
+            self.assertFalse(is_probable_prime(carmichael))
+
+    def test_rejected_arguments(self):
+        for bad in (0, -6, 2.0, True):
+            with self.assertRaises(ValueError):
+                factorize(bad)
+        with self.assertRaises(ValueError):
+            frac_factors(from_ratio(0, 5))
+
+
+def _matrix(rows):
+    return [[_R(c) for c in row] for row in rows]
+
+
+def _det(M):
+    """Determinant by cofactor expansion, on Fractions."""
+    if len(M) == 1:
+        return M[0][0]
+    return sum(((-1) ** j) * M[0][j] * _det([row[:j] + row[j + 1:] for row in M[1:]]) for j in range(len(M)))
+
+
+class LinearAlgebra(unittest.TestCase):
+    def test_examples(self):
+        A = _matrix([[2, 1, -1], [-3, -1, 2], [-2, 1, 2]])
+        self.assertEqual([to_ratio(x) for x in solve_linear(A, _matrix([[8, -11, -3]])[0])], [(2, 1), (3, 1), (-1, 1)])
+        self.assertEqual(to_ratio(determinant(A)), (-1, 1))
+        self.assertEqual(to_ratio(determinant(_matrix([[0, 1], [1, 0]]))), (-1, 1))      # one exchange of rows
+        self.assertEqual(to_ratio(determinant(_matrix([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))), (0, 1))
+        self.assertEqual([[to_ratio(c) for c in row] for row in inverse(_matrix([[2, 1, 1], [1, 3, 2], [1, 0, 0]]))],
+                         [[(0, 1), (0, 1), (1, 1)], [(-2, 1), (1, 1), (3, 1)], [(3, 1), (-1, 1), (-5, 1)]])
+
+    def test_hilbert(self):
+        H = lambda n: [[from_ratio(1, i + j + 1) for j in range(n)] for i in range(n)]
+        self.assertEqual(to_ratio(determinant(H(5))), (1, 266716800000))
+        inv = [[to_ratio(c) for c in row] for row in inverse(H(5))]
+        self.assertEqual(inv[0], [(25, 1), (-300, 1), (1050, 1), (-1400, 1), (630, 1)])
+        self.assertEqual(inv[4][4], (44100, 1))
+        x = solve_linear(H(8), [from_int_pair(1)] * 8)
+        self.assertEqual([to_ratio(c)[0] for c in x], [-8, 504, -7560, 46200, -138600, 216216, -168168, 51480])
+        self.assertTrue(all(to_ratio(c)[1] == 1 for c in x))
+
+    def test_random_matrices(self):
+        rng = random.Random(SEED + 13)
+        for trial in range(250):
+            n = rng.randint(1, 5)
+            F = [[Fraction(rng.randint(-6, 6), rng.randint(1, 4)) for _ in range(n)] for _ in range(n)]
+            if trial % 5 == 0 and n > 1:
+                F[-1] = [c * Fraction(3, 2) for c in F[0]]           # a singular one
+            b = [Fraction(rng.randint(-9, 9), rng.randint(1, 5)) for _ in range(n)]
+            A, d = _matrix(F), _det(F)
+            self.assertEqual(_F(determinant(A)), d)
+            if d == 0:
+                with self.assertRaises(ValueError):
+                    solve_linear(A, [_R(c) for c in b])
+                with self.assertRaises(ValueError):
+                    inverse(A)
+                continue
+            x = [_F(c) for c in solve_linear(A, [_R(c) for c in b])]
+            for row, rhs in zip(F, b):
+                self.assertEqual(sum(a * v for a, v in zip(row, x)), rhs)
+            inv = inverse(A)
+            self.assertTrue(all(is_normal(c) for row in inv for c in row))
+            G = [[_F(c) for c in row] for row in inv]
+            for i in range(n):
+                for j in range(n):
+                    self.assertEqual(sum(F[i][k] * G[k][j] for k in range(n)), 1 if i == j else 0)
+
+    def test_rejected_arguments(self):
+        with self.assertRaises(ValueError):
+            determinant([])
+        with self.assertRaises(ValueError):
+            determinant(_matrix([[1, 2], [3]]))
+        with self.assertRaises(ValueError):
+            inverse(_matrix([[1, 2, 3], [4, 5, 6]]))
+        with self.assertRaises(ValueError):
+            solve_linear(_matrix([[1, 2], [3, 4]]), [from_int_pair(1)])
+        with self.assertRaises(ZeroDivisionError):
+            determinant([[((1, 0), (3, -2))]])
+
+
+def _poly_mul(P, Q):
+    out = [Fraction(0)] * (len(P) + len(Q) - 1)
+    for i, a in enumerate(P):
+        for j, b in enumerate(Q):
+            out[i + j] += a * b
+    return out
+
+
+def _poly_at(P, x):
+    v = Fraction(0)
+    for c in P:
+        v = v * x + c
+    return v
+
+
+class Polynomials(unittest.TestCase):
+    def roots(self, coeffs):
+        roots, rest = poly_rational_roots([_R(c) for c in coeffs])
+        return sorted((_F(X), m) for X, m in roots), rest
+
+    def test_examples(self):
+        P = [_R(c) for c in (2, -3, -11, 6)]
+        self.assertEqual(to_ratio(poly_eval(P, from_ratio(1, 3))), (56, 27))
+        self.assertEqual(to_ratio(poly_eval([_R(5)], from_ratio(7, 3))), (5, 1))
+        self.assertEqual(self.roots((2, -3, -11, 6)), ([(-2, 1), (Fraction(1, 2), 1), (3, 1)], [1]))
+        self.assertEqual(self.roots((1, 0, 0, 0, 1)), ([], [1, 0, 0, 0, 1]))
+        self.assertEqual(self.roots((1, 0, 0)), ([(0, 2)], [1]))
+        self.assertEqual(self.roots((5,)), ([], [1]))
+        self.assertEqual(self.roots((0, 0, -3, 6)), ([(2, 1)], [1]))
+        self.assertEqual(self.roots((4, -4, 5, -4, 1)), ([(Fraction(1, 2), 2)], [1, 0, 1]))
+        self.assertEqual(self.roots(("1/2", "-5/12", "1/12")), ([(Fraction(1, 3), 1), (Fraction(1, 2), 1)], [1]))
+
+    def test_the_roots_1_to_12(self):
+        P = [Fraction(1)]
+        for r in range(1, 13):
+            P = _poly_mul(P, [Fraction(1), Fraction(-r)])
+        self.assertEqual(self.roots(P), ([(r, 1) for r in range(1, 13)], [1]))
+        # beside the root 12, where double precision gets even the sign wrong
+        x = Fraction(1200000000001, 100000000000)
+        got = poly_eval([_R(c) for c in P], _R(x))
+        self.assertEqual(_F(got), _poly_at(P, x))
+        self.assertGreater(_F(got), 0)
+        self.assertTrue(is_normal(got))
+
+    def test_horner_against_fraction(self):
+        rng = random.Random(SEED + 14)
+        for _ in range(600):
+            P = [Fraction(rng.randint(-20, 20), rng.randint(1, 9)) for _ in range(rng.randint(1, 9))]
+            x = Fraction(rng.randint(-20, 20), rng.randint(1, 9))
+            self.assertEqual(_F(poly_eval([_R(c) for c in P], _R(x))), _poly_at(P, x))
+
+    def test_roots_of_constructed_polynomials(self):
+        rng = random.Random(SEED + 15)
+        irreducible = ([1], [1, 0, 1], [1, 0, -2], [2, 1, 3], [1, 0, 0, 0, 1])
+        for _ in range(200):
+            rest = rng.choice(irreducible)
+            P, want = [Fraction(c) for c in rest], {}
+            for _ in range(rng.randint(0, 4)):
+                r = Fraction(rng.randint(-5, 5), rng.randint(1, 4))
+                want[r] = want.get(r, 0) + 1
+                P = _poly_mul(P, [Fraction(1), -r])
+            scale = Fraction(rng.choice((-1, 1)) * rng.randint(1, 9), rng.randint(1, 6))
+            got, left = self.roots([c * scale for c in P])
+            self.assertEqual(got, sorted(want.items()))
+            self.assertEqual(left, list(rest))
+
+    def test_rejected_arguments(self):
+        with self.assertRaises(ValueError):
+            poly_eval([], from_ratio(1, 2))
+        with self.assertRaises(ValueError):
+            poly_rational_roots([from_int_pair(0), from_int_pair(0)])
+        with self.assertRaises(ValueError):                # a constant term beyond trial division
+            poly_rational_roots([from_int_pair(1), from_int_pair(0), from_int_pair((2 ** 31 - 1) * (2 ** 61 - 1))])
 
 
 def from_int_pair(n):
