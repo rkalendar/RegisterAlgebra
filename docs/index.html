@@ -120,6 +120,7 @@
   button.ghost{background:transparent;color:var(--ink)}
   button.ghost:hover{background:var(--ink);border-color:var(--ink);color:var(--panel)}
   .field.wide{flex:1 1 20rem}
+  .said{font-family:var(--cond);font-size:.85rem;color:var(--ink-soft);align-self:center;min-height:1.2em}
   .field.wide input{width:100%;box-sizing:border-box}
   .err{color:var(--mark);font-family:var(--cond);font-size:.85rem;margin:.4rem 0 0;min-height:1.2em}
 
@@ -235,8 +236,8 @@
 
 <section>
   <div class="sec-head"><h2>Compute with fractions</h2><span class="ref">§8 algorithms 1–3</span></div>
-  <p class="sec-lede">Every intermediate value below is a register pair. Division needs no operation of its own: to divide by a fraction is to multiply by it turned over, so 1/7 ⊘ 2/3 is 1/7 ⊗ 3/2. The two pairs of the divisor change places, which costs no arithmetic, and the product formula does the rest; the divisor must have non-zero value. The counter tallies integer operations as Table 5 of the paper counts them: seven multiplications and two additions for each register product. These are counts in the unit-cost model, not running times. The registers are arbitrary-precision integers, so an addition costs time linear in their length and a product costs the time of a big-integer multiplication.</p>
-  <p class="sec-lede">A value may also be typed as a decimal, such as 0.166667, the printed result of an earlier computation. A register fraction is built from integers, so the decimal is first read as a fraction of integers and only then enters the arithmetic: 0.166667 becomes 1/6, and 0.3333 becomes 1/3. The trace shows the fraction chosen and how far it lies from the decimal as written. The digits must support the choice: 0.3 stays 3/10, and 3.14159 stays 314159/100000, because no simple fraction is singled out by so few digits. An irrational number has no such fraction at all and can enter only through a rational approximation.</p>
+  <p class="sec-lede">Every intermediate value below is a register pair. Division needs no operation of its own: to divide by a fraction is to multiply by it turned over, so 1/7 ⊘ 2/3 is 1/7 ⊗ 3/2. The two pairs of the divisor change places, which costs no arithmetic, and the product formula does the rest; the divisor must have non-zero value. The counter tallies integer operations as Table 5 of the paper counts them: seven multiplications and two additions for each register product. These are counts in the unit-cost model, not running times. The registers are arbitrary-precision integers, so an addition costs time linear in their length and a product costs the time of a big-integer multiplication. The last entry of the list compares the two values instead of combining them: they are equal exactly when the two cross-products have the same value, and otherwise the same two products tell which is larger, again without a division.</p>
+  <p class="sec-lede">A value may also be typed as a decimal, such as 0.166667, the printed result of an earlier computation. A register fraction is built from integers, so the decimal is first read as a fraction of integers and only then enters the arithmetic: 0.166667 becomes 1/6, and 0.3333 becomes 1/3. The trace shows the fraction chosen and how far it lies from the decimal as written. The digits must support the choice: 0.3 stays 3/10, and 3.14159 stays 314159/100000, because no simple fraction is singled out by so few digits. A repeating decimal may be written with its repeating block in brackets, 0.1(6) or 0.(142857); that is an exact fraction, 1/6 or 1/7, and it is read as such whatever the setting. An irrational number has no such fraction at all and can enter only through a rational approximation.</p>
 
   <div class="controls">
     <div class="field">
@@ -250,6 +251,7 @@
         <option value="sub">subtract &nbsp;⊖</option>
         <option value="mul">multiply &nbsp;⊗</option>
         <option value="div">divide &nbsp;⊘</option>
+        <option value="cmp">compare &nbsp;&lt; = &gt;</option>
       </select>
     </div>
     <div class="field">
@@ -265,6 +267,8 @@
     </div>
     <button id="calc-go" type="button">Run trace</button>
     <button id="calc-chain" type="button" class="ghost" title="Put the result into the first field and run the operation again">Result → first value</button>
+    <button id="calc-link" type="button" class="ghost">Copy link</button>
+    <span class="said" id="calc-said" role="status"></span>
   </div>
   <p class="err" id="calc-err" role="status"></p>
 
@@ -274,7 +278,7 @@
 
 <section>
   <div class="sec-head"><h2>Chain the operations</h2><span class="ref">§8 algorithm 3, step after step</span></div>
-  <p class="sec-lede">A whole expression can be evaluated in one go. Each operation is carried out by Algorithm 3, and its reduced result, still a register fraction, is the operand of the next one; nothing is rounded between the steps. Write + − × ÷ (or * and /) and brackets. A number may be an integer, a fraction such as 3/4, or a decimal, which is read as the setting above prescribes.</p>
+  <p class="sec-lede">A whole expression can be evaluated in one go. Each operation is carried out by Algorithm 3, and its reduced result, still a register fraction, is the operand of the next one; nothing is rounded between the steps. Write + − × ÷ (or * and /) and brackets. A number may be an integer, a fraction such as 3/4, or a decimal, which is read as the setting above prescribes; 0.1(6) is accepted here too. Copy link puts the example into the address of the page, so that it can be passed on.</p>
   <p class="sec-lede">Under the exact value the page writes it out as a decimal, by long division of the two integers once the computation is over, and repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
 
   <div class="controls">
@@ -283,6 +287,8 @@
       <input type="text" id="ex-in" value="(1/3 + 1/6) × 2" spellcheck="false" autocomplete="off">
     </div>
     <button id="ex-go" type="button">Evaluate</button>
+    <button id="ex-link" type="button" class="ghost">Copy link</button>
+    <span class="said" id="ex-said" role="status"></span>
   </div>
   <p class="err" id="ex-err" role="status"></p>
 
@@ -411,6 +417,16 @@ function fracEq(X, Y){                      // relation (6b), on admissible frac
   return value(regMul(X[0], Y[1])) === value(regMul(X[1], Y[0]));
 }
 
+/* Order of two admissible fractions: −1, 0 or 1. The same cross-products as in (6b);
+   their difference has the sign of X − Y when the two denominators have values of
+   the same sign, and the opposite sign otherwise. Nothing is divided or reduced. */
+function fracCmp(X, Y){
+  requireAdmissible(X); requireAdmissible(Y);
+  const d = value(regMul(X[0], Y[1])) - value(regMul(Y[0], X[1]));
+  const s = d > ZERO ? 1 : d < ZERO ? -1 : 0;
+  return (value(X[1]) < ZERO) !== (value(Y[1]) < ZERO) ? -s : s;
+}
+
 /* Division (7d): X ⊘ Y = X ⊗ Y', where Y' is Y with its two pairs exchanged.
    The exchange costs no arithmetic. The numerator of Y becomes a denominator,
    so it must have non-zero value; a negative one is put right by the reduction.
@@ -480,11 +496,26 @@ function parseDecimal(m, mode){
   return {ratio, exact, snapped, digits:d};
 }
 
-const INPUT_HELP = "Enter an integer, a fraction like 3/4, or a decimal like 0.1667.";
+/* A repeating decimal i.a(b): with s digits in a and L digits in b it is exactly
+   (i·10^s + a + b/(10^L − 1)) / 10^s. No interval and no choice are involved. */
+function parseRepeating(m){
+  const D = TEN ** BigInt(m[3].length), N = TEN ** BigInt(m[4].length) - ONE;
+  const n = (BigInt(m[2] || "0") * D + BigInt(m[3] || "0")) * N + BigInt(m[4]), den = D * N;
+  const g = gcd(n, den);
+  const ratio = [(m[1] === "-" ? -n : n) / g, den / g];
+  return {ratio, exact:ratio, snapped:false, digits:m[3].length + m[4].length, repeating:true};
+}
+
+const INPUT_HELP = "Enter an integer, a fraction like 3/4, or a decimal like 0.1667 or 0.1(6).";
 function parseInput(s, mode){
   const txt = String(s).trim().replace(/\s+/g, "");
   if (!txt) throw new Error(INPUT_HELP);
   if (txt.length > 130) throw new Error("Keep it under 130 characters so the trace stays readable.");
+  const rm = txt.match(/^(-?)(\d*)[.,](\d*)\((\d+)\)$/);
+  if (rm){
+    const dec = parseRepeating(rm);
+    return {X:fromRatio(dec.ratio[0], dec.ratio[1]), dec, text:txt};
+  }
   const dm = txt.match(/^(-?)(\d*)[.,](\d+)$/);
   if (dm){
     const dec = parseDecimal(dm, mode);
@@ -502,6 +533,8 @@ const parseValue = (s, mode) => parseInput(s, mode).X;
 const plainRatio = r => r[1] === ONE ? clip(r[0]) : clip(r[0]) + " / " + clip(r[1]);
 function decimalRowHTML(inp){
   const {ratio, exact, snapped, digits} = inp.dec;
+  if (inp.dec.repeating)
+    return esc(inp.text) + " → <b>" + plainRatio(ratio) + "</b> <span class='dim'>(the block in brackets repeats for ever, so this is the exact value)</span>";
   if (!snapped)
     return esc(inp.text) + " → " + plainRatio(ratio) + " <span class='dim'>(the decimal as written" +
       (digits > 1 || exact[1] === ONE ? "" : "; one digit does not single out a simpler fraction") + ")</span>";
@@ -674,7 +707,7 @@ function parseExpr(s){
     if (/\s/.test(c)){ i++; continue; }
     const rest = txt.slice(i), last = toks[toks.length - 1];
     const afterDiv = last && last.t === "op" && last.op === "div";
-    const m = rest.match(/^\d*[.,]\d+/) || (!afterDiv && rest.match(/^\d+\/\d+(?![.,\d])/)) || rest.match(/^\d+/);
+    const m = rest.match(/^\d*[.,]\d*\(\d+\)/) || rest.match(/^\d*[.,]\d+/) || (!afterDiv && rest.match(/^\d+\/\d+(?![.,\d])/)) || rest.match(/^\d+/);
     if (m){ toks.push({t:"num", text:m[0]}); i += m[0].length; }
     else if (c === "(" || c === ")"){ toks.push({t:c}); i++; }
     else if (EXPR_OPS[c]){ toks.push({t:"op", op:EXPR_OPS[c]}); i++; }
@@ -736,6 +769,7 @@ function runExpr(){
   const box = document.getElementById("ex-out");
   const tallyBox = document.getElementById("ex-tally");
   err.textContent = "";
+  document.getElementById("ex-said").textContent = "";
   let r;
   try{ r = evalExpr(document.getElementById("ex-in").value, document.getElementById("decmode").value); }
   catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
@@ -760,6 +794,34 @@ function runExpr(){
     "<div class='result'><span class='lbl'>Exact value</span><span class='val'>" + ratioHTML(r.X) + "</span></div>" +
     writtenOutHTML(p, q, r.d);
   tallyBox.innerHTML = tallyHTML(r.t);
+}
+
+/* ---------------- an example in the address of the page ----------------
+   The part after "#" holds the fields of one of the two calculators:
+   a, op, b for the trace, e for the expression, dec=exact for the reading of decimals. */
+const LINK_OPS = ["add", "sub", "mul", "div", "cmp"];
+function shareLink(kind){
+  const get = id => document.getElementById(id).value.trim();
+  const q = new URLSearchParams();
+  if (kind === "calc"){ q.set("a", get("fa")); q.set("op", get("op")); q.set("b", get("fb")); }
+  else q.set("e", get("ex-in"));
+  if (get("decmode") === "exact") q.set("dec", "exact");
+  const said = document.getElementById(kind + "-said"), inBar = "The link is now in the address bar.";
+  try{ history.replaceState(null, "", "#" + q.toString()); }
+  catch(e){ try{ location.hash = q.toString(); }catch(e2){ said.textContent = "This browser does not allow the address to be changed."; return; } }
+  const clip_ = typeof navigator !== "undefined" && navigator.clipboard;
+  if (clip_ && clip_.writeText) clip_.writeText(location.href).then(() => { said.textContent = "Link copied."; }, () => { said.textContent = inBar; });
+  else said.textContent = inBar;
+}
+function loadFromLink(){
+  if (typeof location === "undefined" || !location.hash || location.hash.length > 1200) return null;
+  let q;
+  try{ q = new URLSearchParams(location.hash.slice(1)); }catch(e){ return null; }
+  const put = (id, v, max) => { if (v !== null && v.length <= max) document.getElementById(id).value = v; };
+  if (q.get("dec") === "exact") document.getElementById("decmode").value = "exact";
+  if (LINK_OPS.includes(q.get("op"))) document.getElementById("op").value = q.get("op");
+  put("fa", q.get("a"), 130); put("fb", q.get("b"), 130); put("ex-in", q.get("e"), 200);
+  return q.has("e") ? "ex-in" : (q.has("a") || q.has("b")) ? "fa" : null;
 }
 
 /* ---------------- hero tape ---------------- */
@@ -815,9 +877,18 @@ function runEncoder(){
 }
 
 /* ---------------- trace panel ---------------- */
+const stepsHTML = steps => steps.map(s =>
+  "<div class='step" + (s.mark ? " is-mark" : "") + "'>" +
+    "<div class='step-title'>" + esc(s.title) + "</div>" +
+    "<div class='step-rows'>" + s.rows.map(([k, v]) =>
+      "<div class='row'><span class='k'>" + esc(k) + "</span><span>" + v + "</span></div>").join("") + "</div>" +
+    (s.note ? "<p class='step-note'>" + esc(s.note) + "</p>" : "") +
+  "</div>").join("");
+
 let lastResult = null;
 function runTrace(){
   lastResult = null;
+  document.getElementById("calc-said").textContent = "";
   const err = document.getElementById("calc-err");
   const box = document.getElementById("trace");
   const tallyBox = document.getElementById("tally");
@@ -845,6 +916,28 @@ function runTrace(){
     ["first",  fracHTML(X)],
     ["second", fracHTML(Y)]
   ], note:"Each value is stored as numerator pair over denominator pair; the denominator has non-zero value. The quotient is not formed."});
+
+  if (op === "cmp"){
+    const t1 = cRegMul(X[0], Y[1], t), t2 = cRegMul(Y[0], X[1], t);
+    steps.push({title:"Cross-multiply", rows:[
+      ["p₁ ⊗ q₂", regHTML(t1)],
+      ["p₂ ⊗ q₁", regHTML(t2)]
+    ], note:"The same two register products as in an addition, 7 MUL + 2 ADD each. The product of the denominators is not needed."});
+    const v1 = cValue(t1, t), v2 = cValue(t2, t);
+    const flip = (cValue(X[1], t) < ZERO) !== (cValue(Y[1], t) < ZERO);
+    const c = fracCmp(X, Y), sign = c < 0 ? "&lt;" : c > 0 ? "&gt;" : "=";
+    steps.push({title:"Evaluate and compare", mark:true, rows:[
+      ["φ(p₁ ⊗ q₂)", clip(v1)],
+      ["φ(p₂ ⊗ q₁)", clip(v2)],
+      ["denominators", "<span class='dim'>" + (flip ? "values of opposite sign: the order of the two products is reversed"
+                                                    : "values of the same sign: the order of the two products is the order of the fractions") + "</span>"]
+    ], note:"The two fractions are equal exactly when the two cross-products have the same value; this is relation (6b). Otherwise the larger product belongs to the larger fraction when the two denominators have values of the same sign, and to the smaller one when they do not. The pairs are evaluated to integers to be compared, but neither fraction is reduced and no numerator is divided by its denominator."});
+    box.innerHTML = stepsHTML(steps) +
+      "<div class='result'><span class='lbl'>Relation</span><span class='val'>" +
+        ratioHTML(X) + " &nbsp;" + sign + "&nbsp; " + ratioHTML(Y) + "</span></div>";
+    tallyBox.innerHTML = tallyHTML(t);
+    return;
+  }
 
   let num, den;
   if (op === "add" || op === "sub"){
@@ -902,13 +995,7 @@ function runTrace(){
     ["denominator", regHTML(Q)]
   ]});
 
-  box.innerHTML = steps.map(s =>
-    "<div class='step" + (s.mark ? " is-mark" : "") + "'>" +
-      "<div class='step-title'>" + esc(s.title) + "</div>" +
-      "<div class='step-rows'>" + s.rows.map(([k, v]) =>
-        "<div class='row'><span class='k'>" + esc(k) + "</span><span>" + v + "</span></div>").join("") + "</div>" +
-      (s.note ? "<p class='step-note'>" + esc(s.note) + "</p>" : "") +
-    "</div>").join("") +
+  box.innerHTML = stepsHTML(steps) +
     "<div class='result'><span class='lbl'>Exact value</span><span class='val'>" +
       ratioHTML([P, Q]) + "</span></div>" +
     writtenOutHTML(value(P), value(Q),
@@ -919,7 +1006,11 @@ function runTrace(){
 }
 /* the result becomes the first operand and the operation is run again */
 function chainResult(){
-  if (!lastResult) return;
+  if (!lastResult){
+    if (document.getElementById("op").value === "cmp")
+      document.getElementById("calc-said").textContent = "A comparison has no value to carry over.";
+    return;
+  }
   const [p, q] = lastResult;
   document.getElementById("fa").value = q === ONE ? p.toString() : p + "/" + q;
   runTrace();
@@ -1058,7 +1149,7 @@ const CHECKS = [
   {id:"diff",  what:"Differential test against an independent BigInt rational: Algorithm 3, lazy (7a)–(7d), equality, re-encoded operands; zero numerators included, and a quotient multiplied back by its divisor", n:0},
   {id:"dom",   what:"Domain: denominators (3k, −2k) with value zero are rejected; representatives of zero behave as zero; division by a value of zero is rejected", n:0},
   {id:"dec",   what:"Decimal input: p/q with q ≤ 31, rounded and truncated to 4, 6 and 9 digits, is read back as p/q; read exactly, the same digits give n/10^d", n:0},
-  {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q; the double nearest to p/q and its exact value as a fraction", n:0}
+  {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; the double nearest to p/q and its exact value as a fraction", n:0}
 ];
 function renderChecks(){
   document.getElementById("checks").innerHTML = CHECKS.map(c =>
@@ -1292,7 +1383,31 @@ function runChecks(){
       const want = refNorm(p, q);
       if (!e.done || back[0] !== want[0] || back[1] !== want[1]) ok = false;
       n++;
+      /* the same expansion typed in with its block in brackets is read back as p/q, in either setting */
+      const typed = (e.neg ? "-" : "") + e.ip + "." + e.digits.slice(0, s) + (L ? "(" + e.digits.slice(s) + ")" : "0(0)");
+      for (const mode of ["nearest", "exact"]){
+        const got = asRatio(parseValue(typed, mode));
+        if (got[0] !== want[0] || got[1] !== want[1]) ok = false;
+        n++;
+      }
     }
+    for (const [txt, p, q] of [["0.(9)", 1n, 1n], [".(3)", 1n, 3n], ["0,1(6)", 1n, 6n], ["-2.5(0)", -5n, 2n], ["1.(142857)", 8n, 7n],
+        ["0.1(6) + 0.(3)", 1n, 2n], ["3 × 0.(3)", 1n, 1n], ["(0.(6) − 0.(3)) ÷ 0.(1)", 3n, 1n]]){
+      const got = toRatio(evalExpr(txt, "nearest").X);
+      if (got[0] !== p || got[1] !== q) ok = false;
+      n++;
+    }
+    for (const bad of ["0.(", "0.()", "0.(3", "0.1(6)7", "1(6)", "0.5 (3)"]){ if (!refuses(bad)) ok = false; n++; }
+    /* order: fracCmp against the sign of the difference, for denominators of either sign and other representatives */
+    for (let p = -6; p <= 6; p++) for (let r = -6; r <= 6; r++)
+      for (const q of [-5, -3, -2, -1, 1, 2, 3, 4, 7]) for (const u of [-4, -1, 1, 2, 3, 6]){
+        const d = BigInt(p * u - r * q) * BigInt(q * u), want = d > ZERO ? 1 : d < ZERO ? -1 : 0;
+        const X = fromRatio(BigInt(p), BigInt(q)), Y = fromRatio(BigInt(r), BigInt(u));
+        const X2 = [[X[0][0] + 3n, X[0][1] - 2n], [X[1][0] - 6n, X[1][1] + 4n]];      // same value, other pairs
+        if (fracCmp(X, Y) !== want || fracCmp(Y, X) !== -want || fracCmp(X2, Y) !== want) ok = false;
+        if ((want === 0) !== fracEq(X, Y)) ok = false;
+        n += 4;
+      }
     /* doubles: nearestDouble agrees with the machine division; a double is recovered exactly from its fraction */
     for (let i = 0; i < 4000; i++){
       const p = (rnd() >> 12n) - (1n << 51n), q = (rnd() >> 12n) + ONE;
@@ -1320,6 +1435,7 @@ function runChecks(){
 }
 
 /* ---------------- wiring ---------------- */
+const linked = loadFromLink();
 buildTape();
 runEncoder();
 runTrace();
@@ -1336,6 +1452,12 @@ document.getElementById("calc-go").addEventListener("click", runTrace);
 document.getElementById("op").addEventListener("change", runTrace);
 document.getElementById("decmode").addEventListener("change", () => { runTrace(); runExpr(); });
 document.getElementById("calc-chain").addEventListener("click", chainResult);
+document.getElementById("calc-link").addEventListener("click", () => shareLink("calc"));
+document.getElementById("ex-link").addEventListener("click", () => shareLink("ex"));
+if (linked){
+  const sec = document.getElementById(linked).closest("section");
+  if (sec && sec.scrollIntoView) sec.scrollIntoView();
+}
 document.getElementById("ex-go").addEventListener("click", runExpr);
 document.getElementById("ex-in").addEventListener("keydown", e => { if (e.key === "Enter") runExpr(); });
 
