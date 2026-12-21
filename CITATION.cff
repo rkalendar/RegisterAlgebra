@@ -9,7 +9,14 @@ authors:
     affiliation: "Helsinki Institute of Life Science (HiLIFE), University of Helsinki"
     email: ruslan.kalendar@helsinki.fi
 repository-code: "https://github.com/rkalendar/RegisterAlgebra"
+doi: "10.5281/zenodo.25473950"
 identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25473950"
+    description: "Version 1.2.0"
+  - type: doi
+    value: "10.5281/zenodo.21630724"
+    description: "All versions; resolves to the latest one"
   - type: doi
     value: "10.5281/zenodo.24434511"
     description: "Version 1.1.0, the version described in the manuscript"
