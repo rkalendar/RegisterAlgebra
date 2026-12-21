@@ -145,6 +145,12 @@
   .mat{border-collapse:collapse;font-family:var(--mono);font-size:.84rem}
   .mat td{padding:.14rem .6rem;text-align:right;white-space:nowrap}
   .mat td.rhs{border-left:1px solid var(--rule)}
+  /* long numbers, wide matrices and long example names must not widen the page */
+  .row > span{min-width:0;max-width:100%}
+  .frac{max-width:100%}
+  .frac > span{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+  .field{max-width:100%}
+  .field select{max-width:100%}
 
   /* ---------- panels ---------- */
   /* a pair of long registers does not wrap: it scrolls inside its panel instead of widening the page */
@@ -303,7 +309,7 @@
   <div class="sec-head"><h2>Chain the operations</h2><span class="ref">§8 algorithm 3, step after step</span></div>
   <p class="sec-lede">A whole expression can be evaluated in one go. Each operation is carried out by Algorithm 3, and its reduced result, still a register fraction, is the operand of the next one; nothing is rounded between the steps. Write + − × ÷ (or * and /) and brackets, and ^ for a power with a whole exponent, as in (2/3)^5 or 2^-3; a power is computed by repeated squaring, every product by Algorithm 3. A number may be an integer, a fraction such as 3/4, or a decimal, which is read as the setting above prescribes; 0.1(6) is accepted here too. Copy link puts the example into the address of the page, so that it can be passed on.</p>
   <p class="sec-lede">Under the exact value the page writes it out in other forms, all obtained from the two integers once the computation is over: as a decimal, in binary and in hexadecimal, in prime factors, as a continued fraction with its convergents, and as a sum of unit fractions. It also repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
-  <p class="sec-lede">A value can be given a name and used again, as in a = 1/3; a + a × 2. The parts are separated by semicolons and the last one gives the result. The last part may also be a comparison, such as 1/3 + 1/6 = 1/2 or 22/7 &gt; 3.14159: it is settled by cross-multiplication, as in the section above, and answered true or false. To compare a lone variable write ==, since a = … sets it. The expressions evaluated during a visit are listed under the field, and a click puts one back. Copy as text and Copy as LaTeX give the whole trace in a form that can be pasted into a note or a paper. Nine functions stay inside the rationals and may be used anywhere in an expression: abs, floor, ceil, num and den take one value; min, max, gcd and lcm take two or more, separated by commas, as in max(1/2, 2/3) or gcd(12, 18). Inside a function a decimal is written with a point. The chart under the trace follows the length of the registers from step to step, with the reduction and without it.</p>
+  <p class="sec-lede">A value can be given a name and used again, as in a = 1/3; a + a × 2. The parts are separated by semicolons and the last one gives the result. The last part may also be a comparison, such as 1/3 + 1/6 = 1/2 or 22/7 &gt; 3.14159: it is settled by cross-multiplication, as in the section above, and answered true or false. To compare a lone variable write ==, since a = … sets it. The expressions evaluated during a visit are listed under the field, and a click puts one back. Copy as text and Copy as LaTeX give the whole trace in a form that can be pasted into a note or a paper. Nine functions stay inside the rationals and may be used anywhere in an expression: abs, floor, ceil, num and den take one value; min, max, gcd and lcm take two or more, separated by commas, as in max(1/2, 2/3) or gcd(12, 18). Inside a function a decimal is written with a point. A sum over a whole index is written sum(k = 1..20, 1/k^2) and a product prod(k = 1..10, k): the terms, up to 200 of them, are formed and accumulated by Algorithm 3 and count as one step of the trace, and the chart then has one point for each term. Try sum(k = 1..30, 1/k), the thirtieth harmonic number. The chart under the trace follows the length of the registers from step to step, with the reduction and without it.</p>
 
   <div class="controls">
     <div class="field wide">
@@ -326,9 +332,9 @@
 </section>
 
 <section>
-  <div class="sec-head"><h2>Solve a linear system</h2><span class="ref">beyond the paper: elimination by algorithm 3</span></div>
-  <p class="sec-lede">Gaussian elimination is the four operations repeated, so Algorithm 3 solves a system of linear equations exactly. Write one equation per line: the coefficients, then the right-hand side, separated by spaces; a bar before the right-hand side is optional. An entry may be an integer, a fraction or a decimal, and there may be up to eight unknowns.</p>
-  <p class="sec-lede">The same elimination, with the same pivots, is repeated in double precision. On a well-behaved system the two agree to the last digit or nearly so. On the Hilbert matrix, whose entries are 1/(i + j − 1), floating point loses digits with every unknown added, and the exact answer loses none. A system without a unique solution is recognised with certainty, because a pivot has the value zero exactly or not at all.</p>
+  <div class="sec-head"><h2>Solve a linear system, invert a matrix</h2><span class="ref">beyond the paper: elimination by algorithm 3</span></div>
+  <p class="sec-lede">Gaussian elimination is the four operations repeated, so Algorithm 3 solves a system of linear equations exactly. Write one equation per line: the coefficients, then the right-hand side, separated by spaces; a bar before the right-hand side is optional. An entry may be an integer, a fraction or a decimal, and there may be up to eight unknowns. Lines without a right-hand side, n lines of n numbers, are read as a square matrix: the page then gives its determinant and its inverse.</p>
+  <p class="sec-lede">The same elimination, with the same pivots, is repeated in double precision. On a well-behaved system the two agree to the last digit or nearly so. On the Hilbert matrix, whose entries are 1/(i + j − 1), floating point loses digits with every unknown added, and the exact answer loses none. A system without a unique solution is recognised with certainty, because a pivot has the value zero exactly or not at all. The determinant is the product of the pivots, and the inverse is what the same elimination leaves of the identity matrix written beside the matrix; the inverse of a Hilbert matrix consists of whole numbers, which floating point only approaches.</p>
 
   <div class="controls">
     <div class="field">
@@ -338,15 +344,48 @@
         <option value="h4">Hilbert matrix, 4 × 4</option>
         <option value="h8">Hilbert matrix, 8 × 8</option>
         <option value="sing">A singular system</option>
+        <option value="inv3">A matrix, 3 × 3: determinant and inverse</option>
+        <option value="mh5">Hilbert matrix, 5 × 5: determinant and inverse</option>
       </select>
     </div>
-    <button id="lin-go" type="button">Solve</button>
+    <button id="lin-go" type="button">Compute</button>
   </div>
-  <textarea class="export" id="lin-in" rows="5" spellcheck="false" autocomplete="off" aria-label="The system, one equation per line"></textarea>
+  <textarea class="export" id="lin-in" rows="5" spellcheck="false" autocomplete="off" aria-label="The system or the matrix, one line per row"></textarea>
   <p class="err" id="lin-err" role="status"></p>
 
   <div class="panel" id="lin-out"></div>
   <div class="tally" id="lin-tally"></div>
+</section>
+
+<section>
+  <div class="sec-head"><h2>A polynomial</h2><span class="ref">beyond the paper: Horner’s scheme by algorithm 3</span></div>
+  <p class="sec-lede">A polynomial with rational coefficients is evaluated at a rational point by Horner’s scheme: one multiplication and one addition of Algorithm 3 for each coefficient, and the value is exact. Write the coefficients from the highest power down, separated by spaces, so that 2 -3 -11 6 stands for 2x³ − 3x² − 11x + 6; the degree may be up to twelve. The same scheme is repeated in double precision. Near a root the terms cancel and floating point is left with few correct digits or none: try the polynomial with the roots 1 to 12 at a point just beside the root 12, where double precision gets even the sign wrong.</p>
+  <p class="sec-lede">The page also finds every rational root. With whole coefficients a root p/q in lowest terms has p dividing the constant term and q dividing the leading coefficient, so there are finitely many candidates, and each is tried by the same scheme. A candidate is a root exactly when the value is zero; in floating point that test would need a tolerance.</p>
+
+  <div class="controls">
+    <div class="field">
+      <label for="poly-ex">Example</label>
+      <select id="poly-ex">
+        <option value="cubic">A cubic with three rational roots</option>
+        <option value="wilk">The roots 1 to 12, close to a root</option>
+        <option value="rep">A double root and a factor that does not split</option>
+        <option value="frac">Fractions as coefficients</option>
+      </select>
+    </div>
+    <div class="field wide">
+      <label for="poly-in">Coefficients, highest power first</label>
+      <input type="text" id="poly-in" spellcheck="false" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="poly-x">Point x</label>
+      <input type="text" id="poly-x" spellcheck="false" autocomplete="off">
+    </div>
+    <button id="poly-go" type="button">Evaluate</button>
+  </div>
+  <p class="err" id="poly-err" role="status"></p>
+
+  <div class="panel" id="poly-out"></div>
+  <div class="tally" id="poly-tally"></div>
 </section>
 
 <section>
@@ -828,7 +867,7 @@ function tracedOp(op, X, Y, t){
   return {raw:[num, den], R:[cCanon(nv / g, t), cCanon(dv / g, t)]};
 }
 
-const EXPR_HELP = "Write numbers joined by + − × ÷ or ^, with brackets where needed, for example (1/3 + 1/6) × 2. A value can be named first, a = 1/3; a + 1, and the last part may be a comparison, 1/3 + 1/6 = 1/2. The functions are " + "abs, floor, ceil, num, den, min, max, gcd and lcm" + ".";
+const EXPR_HELP = "Write numbers joined by + − × ÷ or ^, with brackets where needed, for example (1/3 + 1/6) × 2. A value can be named first, a = 1/3; a + 1, and the last part may be a comparison, 1/3 + 1/6 = 1/2. The functions are " + "abs, floor, ceil, num, den, min, max, gcd and lcm" + "; a sum is written sum(k = 1..10, 1/k) and a product prod(k = 1..10, k).";
 const EXPR_OPS = {"+":"add", "⊕":"add", "-":"sub", "−":"sub", "–":"sub", "⊖":"sub",
                   "*":"mul", "×":"mul", "·":"mul", "⊗":"mul", "/":"div", "÷":"div", ":":"div", "⊘":"div"};
 const MAX_STEPS = 12;
@@ -862,12 +901,13 @@ function parseExpr(s){
       if (w[0].length > 20) throw new Error("Keep the name of a variable to 20 characters.");
       all.push({t:"name", text:w[0]}); i += w[0].length;
     }
+    else if (two === ".."){ all.push({t:".."}); i += 2; }
     else if (c === "^"){ all.push({t:"op", op:"pow"}); i++; }
     else if (two === "**"){ all.push({t:"op", op:"pow"}); i += 2; }
     else if (c === ";"){ all.push({t:";"}); i++; }
     else if (EXPR_RELS[two]){ all.push({t:"rel", rel:EXPR_RELS[two], text:two}); i += 2; }
     else if (EXPR_RELS[c]){ all.push({t:"rel", rel:EXPR_RELS[c], text:c}); i++; }
-    else if (c === "("){ ctx.push(!!(last && last.t === "name" && FUNCTIONS[last.text])); all.push({t:c}); i++; }
+    else if (c === "("){ ctx.push(!!(last && last.t === "name" && (FUNCTIONS[last.text] || SERIES[last.text]))); all.push({t:c}); i++; }
     else if (c === ")"){ ctx.pop(); all.push({t:c}); i++; }
     else if (c === "," && inFn){ all.push({t:","}); i++; }
     else if (EXPR_OPS[c]){ all.push({t:"op", op:EXPR_OPS[c]}); i++; }
@@ -883,6 +923,7 @@ function parseExpr(s){
     if (g.length >= 2 && g[0].t === "name" && g[1].t === "rel" && g[1].text === "="){ name = g[0].text; toks = g.slice(2); }
     else if (gi < groups.length - 1)
       throw new Error("Only the last part gives the result. Each part before it must set a variable, as in a = 1/3; a + 1.");
+    if (name !== null && SERIES[name]) throw new Error("“" + name + "” is reserved: " + SERIES_HELP);
     if (name !== null && FUNCTIONS[name]) throw new Error("“" + name + "” is the name of a function and cannot be a variable.");
     const st = parseStatement(toks);
     if (name !== null && st.rel) throw new Error("A variable holds a value, not a comparison.");
@@ -898,12 +939,29 @@ function parseStatement(toks){
     if (!k) throw new Error("The expression stops where a value is expected.");
     if (k.t === "num") return {num:k.text};
     if (k.t === "name"){
+      if (SERIES[k.text]){
+        const kv = toks[pos + 1], eq = toks[pos + 2], at = t => pos < toks.length && toks[pos].t === t;
+        if (!at("(") || !kv || kv.t !== "name" || !eq || eq.t !== "rel" || eq.text !== "=") throw new Error(SERIES_HELP);
+        if (FUNCTIONS[kv.text] || SERIES[kv.text]) throw new Error("“" + kv.text + "” cannot be the index: it is the name of a function.");
+        pos += 3;
+        const lo = sum();
+        if (!at("..")) throw new Error("Two dots are missing between the first and the last value of " + kv.text + ". " + SERIES_HELP);
+        pos++;
+        const hi = sum();
+        if (!at(",")) throw new Error("A comma is missing before the term. " + SERIES_HELP);
+        pos++;
+        const body = sum();
+        if (isRel()) throw new Error("A comparison cannot stand inside brackets.");
+        if (!at(")")) throw new Error("A closing bracket is missing.");
+        pos++;
+        return {series:k.text, k:kv.text, lo, hi, body};
+      }
       const fn = FUNCTIONS[k.text];
       if (pos >= toks.length || toks[pos].t !== "("){
         if (fn) throw new Error("“" + k.text + "” is a function: write " + k.text + "(…).");
         return {v:k.text};
       }
-      if (!fn) throw new Error("“" + k.text + "” is not a function. The functions are " + FN_LIST + ".");
+      if (!fn) throw new Error("“" + k.text + "” is not a function. The functions are " + FN_LIST + ", with sum and prod.");
       pos++;
       const args = [];
       for (;;){
@@ -925,7 +983,8 @@ function parseStatement(toks){
     }
     throw new Error(k.t === ")" ? "A bracket closes where a value is expected."
       : k.t === "rel" ? "A comparison sign stands where a value is expected."
-      : k.t === "," ? "A comma stands where a value is expected." : "Two operation signs stand next to each other.");
+      : k.t === "," ? "A comma stands where a value is expected."
+      : k.t === ".." ? "Two dots stand where a value is expected." : "Two operation signs stand next to each other.");
   }
   function unary(){
     if (isOp("add")){ pos++; return unary(); }
@@ -933,7 +992,7 @@ function parseStatement(toks){
       pos++;
       const e = unary();
       if (e.num !== undefined && e.num[0] !== "-") return {num:"-" + e.num};
-      return {op:"sub", L:{num:"0"}, R:e};                 // −(…) is 0 ⊖ (…)
+      return {op:"sub", L:{num:"0"}, R:e, neg:true};                 // −(…) is 0 ⊖ (…)
     }
     return power();
   }
@@ -950,12 +1009,16 @@ function parseStatement(toks){
   if (isRel()){ rel = toks[pos++].rel; right = sum(); }
   if (pos < toks.length)
     throw new Error(toks[pos].t === ")" ? "A bracket closes that was never opened."
-      : toks[pos].t === "rel" ? "Only one comparison sign is allowed." : "An operation sign is missing between two values.");
+      : toks[pos].t === "rel" ? "Only one comparison sign is allowed."
+      : toks[pos].t === ".." ? "Two dots belong inside sum(…) or prod(…), between the first and the last value of the index."
+      : "An operation sign is missing between two values.");
   return {tree, rel, right};
 }
 const fullRatio = r => r[1] === ONE ? r[0].toString() : r[0] + "/" + r[1];
 function evalExpr(text, mode){
   const prog = parseExpr(text), t = tally(), steps = [], decs = [], log = [], env = new Map();
+  let quiet = 0, terms = 0;                 // inside a sum the operations are counted but not listed
+  const push = st => { if (!quiet) steps.push(st); };
   function walk(n){
     if (n.num !== undefined){
       const inp = parseInput(n.num, mode);
@@ -969,17 +1032,46 @@ function evalExpr(text, mode){
       return {X:e.X, Z:e.Z, d:e.d, r:e.r, label:"<span class='dim'>" + esc(n.v) + " =</span> " + plainRatio(e.r), txt:n.v + " = " + fullRatio(e.r)};
     }
     const done = (X, d, Z) => {
+      if (quiet) return {X, Z, d, r:toRatio(X), label:"", txt:""};
       const r = toRatio(X), s = steps[steps.length - 1];
       s.bits = fracBits(X); s.lazyBits = Z ? fracBits(Z) : null;
       log.push({step:steps.length - 1});
       return {X, Z, d, r, label:"<span class='dim'>step " + steps.length + ":</span> " + ratioHTML(X), txt:"step " + steps.length + ": " + fullRatio(r)};
     };
-    const tooMany = () => { if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable."); };
+    const tooMany = () => { if (!quiet && steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable."); };
+    if (n.series !== undefined){
+      const lo = walk(n.lo), hi = walk(n.hi);
+      for (const [b, w] of [[lo, "first"], [hi, "last"]])
+        if (b.r[1] !== ONE) throw new Error("The " + w + " value of " + n.k + " must be a whole number; this one is " + fullRatio(b.r) + ".");
+      const a = lo.r[0], z = hi.r[0], isSum = n.series === "sum", op = SERIES[n.series];
+      if (z - a >= BigInt(MAX_TERMS)) throw new Error("Keep a sum or a product to " + MAX_TERMS + " terms.");
+      tooMany();
+      const start = fromRatio(isSum ? ZERO : ONE, ONE), had = env.has(n.k), shadow = env.get(n.k), sample = [], pts = [];
+      let acc = {X:start, Z:start, d:isSum ? 0 : 1};
+      quiet++;
+      try{
+        for (let i = a; i <= z; i++){
+          if (++terms > MAX_TERMS_TOTAL) throw new Error("Keep nested sums and products to " + MAX_TERMS_TOTAL.toLocaleString("en-US") + " terms in all.");
+          const kx = fromRatio(i, ONE);
+          env.set(n.k, {X:kx, Z:kx, d:Number(i), r:[i, ONE]});
+          let term;
+          try{ term = walk(n.body); }
+          catch(e){ throw new Error(/^(At |Keep )/.test(e.message) ? e.message : "At " + n.k + " = " + i + ": " + e.message); }
+          acc = {X:tracedOp(op, acc.X, term.X, t).R, Z:lazyOp(op, acc.Z, term.Z), d:FLOAT_OP[op](acc.d, term.d)};
+          const bits = fracBits(acc.X);
+          if (bits > SERIES_BITS) throw new Error("At " + n.k + " = " + i + " the registers pass " + SERIES_BITS.toLocaleString("en-US") + " bits; shorten the " + (isSum ? "sum" : "product") + ".");
+          pts.push({bits, lazyBits:acc.Z ? fracBits(acc.Z) : null});
+          if (sample.length < 3 || i === z) sample.push({i, r:term.r});
+        }
+      } finally { quiet--; if (had) env.set(n.k, shadow); else env.delete(n.k); }
+      push({op:"series", kind:n.series, k:n.k, lo:a, hi:z, count:pts.length, body:exprText(n.body), sample, res:acc.X, series:pts.length ? pts : null});
+      return done(acc.X, acc.d, acc.Z);
+    }
     if (n.fn !== undefined){
       const args = n.args.map(walk);
       tooMany();
       const o = applyFunction(n.fn, args, t);
-      steps.push({op:"fn", name:n.fn, args, res:o.X, how:o.how});
+      push({op:"fn", name:n.fn, args, res:o.X, how:o.how});
       return done(o.X, o.d, o.X);
     }
     const L = walk(n.L), R = walk(n.R);
@@ -991,13 +1083,13 @@ function evalExpr(text, mode){
       let o;
       try{ o = tracedPow(L.X, ep, t); }
       catch(e){ throw new Error(e.message === ZERO_DIV ? "Division by zero in step " + (steps.length + 1) + ": a negative power of zero." : e.message); }
-      steps.push({op:"pow", L, R, n:ep, sq:o.sq, mu:o.mu, res:o.R});
+      push({op:"pow", L, R, n:ep, sq:o.sq, mu:o.mu, res:o.R});
       return done(o.R, Math.pow(L.d, Number(ep)), lazyOp("pow", L.Z, null, ep));
     }
     if (n.op === "div" && value(R.X[0]) === ZERO)
       throw new Error("Division by zero in step " + (steps.length + 1) + ": the divisor has value zero.");
     const o = tracedOp(n.op, L.X, R.X, t);
-    steps.push({op:n.op, L, R, raw:o.raw, res:o.R});
+    push({op:n.op, L, R, raw:o.raw, res:o.R});
     return done(o.R, FLOAT_OP[n.op](L.d, R.d), lazyOp(n.op, L.Z, R.Z));
   }
   let top = null, cmp = null;
@@ -1067,25 +1159,30 @@ function runExpr(record){
   const out = [];
   if (r.decs.length)
     out.push(step("Read the decimals as fractions of integers",
-      r.decs.map(d => row("decimal", "<span class='reg'>" + decimalRowHTML(d) + "</span>")),
+      r.decs.map(d => row("decimal", "<span class='reg wrapok'>" + decimalRowHTML(d) + "</span>")),
       "Each decimal is read once, before the arithmetic, by the rule of the section above. Every step below is exact for the fractions shown here."));
   if (!r.steps.length && !r.cmp)
     out.push(step("The value as a register fraction", [row("value", fracHTML(r.X))], "There is no operation to carry out."));
-  r.steps.forEach((s, i) => out.push(step("Step " + (i + 1) + " of " + r.steps.length, (s.op === "fn" ? [
+  r.steps.forEach((s, i) => out.push(step("Step " + (i + 1) + " of " + r.steps.length, (s.op === "series" ? [
+    row("operation", "<span class='reg wrapok'>" + esc(seriesText(s)) + "</span>"),
+    row(times(s.count, "term"), "<span class='reg wrapok'>" + esc(seriesTerms(s)) + "</span>"),
+    row("how", "<span class='reg wrapok dim'>" + esc(seriesHow(s)) + "</span>"),
+    row("result", fracHTML(s.res) + " <span class='reg wrapok'>&nbsp;= " + ratioHTML(s.res) + "</span>")
+  ] : s.op === "fn" ? [
     row("operation", "<span class='reg wrapok'>" + esc(s.name) + "(" + s.args.map(a => a.label).join(", ") + ")</span>"),
     row("how", "<span class='reg wrapok dim'>" + esc(s.how) + "</span>"),
-    row("result", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
+    row("result", fracHTML(s.res) + " <span class='reg wrapok'>&nbsp;= " + ratioHTML(s.res) + "</span>")
   ] : s.op === "pow" ? [
     row("operation", "<span class='reg wrapok'>" + s.L.label + " &nbsp;^&nbsp; " + s.R.label + "</span>"),
     row("repeated squaring", "<span class='reg wrapok dim'>" + squaringText(s) + "</span>"),
-    row("reduced", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
+    row("reduced", fracHTML(s.res) + " <span class='reg wrapok'>&nbsp;= " + ratioHTML(s.res) + "</span>")
   ] : [
     row("operation", "<span class='reg wrapok'>" + s.L.label + " &nbsp;" + OP_SIGN[s.op] + "&nbsp; " + s.R.label + "</span>"),
     row("raw, formula " + OP_FORMULA[s.op], fracHTML(s.raw)),
-    row("reduced", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
+    row("reduced", fracHTML(s.res) + " <span class='reg wrapok'>&nbsp;= " + ratioHTML(s.res) + "</span>")
   ]).concat(s.sets ? [row("kept as", "<span class='reg'>" + esc(s.sets) + "</span>")] : []))));
   if (r.vars.length)
-    out.push(step("Variables", r.vars.map(v => row(v.name, fracHTML(v.X) + " <span class='reg'>&nbsp;= " + ratioHTML(v.X) + "</span>")),
+    out.push(step("Variables", r.vars.map(v => row(v.name, fracHTML(v.X) + " <span class='reg wrapok'>&nbsp;= " + ratioHTML(v.X) + "</span>")),
       "A variable keeps the register fraction it was given, so using it again costs nothing and loses nothing."));
   if (r.cmp){
     const c = r.cmp;
@@ -1126,6 +1223,11 @@ function traceText(r){
   for (const e of r.log){
     if (e.set !== undefined){ L.push(e.set + " = " + fullRatio(e.r)); continue; }
     const s = r.steps[e.step];
+    if (s.op === "series"){
+      L.push("Step " + (e.step + 1) + " of " + r.steps.length + ": " + seriesText(s),
+             "  " + times(s.count, "term") + ": " + seriesTerms(s), "  " + seriesHow(s), "  result: " + fracText(s.res) + " = " + fullRatio(toRatio(s.res)));
+      continue;
+    }
     if (s.op === "fn"){
       L.push("Step " + (e.step + 1) + " of " + r.steps.length + ": " + s.name + "(" + s.args.map(a => a.txt).join(", ") + ")",
              "  " + s.how, "  result: " + fracText(s.res) + " = " + fullRatio(toRatio(s.res)));
@@ -1162,7 +1264,9 @@ function traceLatex(r){
   for (const e of r.log){
     if (e.set !== undefined){ rows.push(texName(e.set) + " &= " + texRatio(e.r)); continue; }
     const s = r.steps[e.step], res = texFrac(s.res) + " = " + texRatio(toRatio(s.res));
-    rows.push(s.op === "fn"
+    rows.push(s.op === "series"
+      ? (s.kind === "sum" ? "\\sum" : "\\prod") + "_{" + texName(s.k) + "=" + s.lo + "}^{" + s.hi + "} " + texTT(s.body) + " &= " + res
+      : s.op === "fn"
       ? "\\operatorname{" + s.name + "}\\left(" + s.args.map(a => texRatio(a.r)).join(",\\ ") + "\\right) &= " + res
       : s.op === "pow"
       ? "\\left(" + texRatio(s.L.r) + "\\right)^{" + s.n + "} &= " + res + " && \\text{repeated squaring, (7c)}"
@@ -1219,7 +1323,7 @@ function loadFromLink(){
 /* ---------------- functions inside an expression ---------------- */
 /* All of them stay inside the rationals. They work on the evaluated integers of the reduced fraction,
    so they are integer operations and nothing is rounded. */
-const FUNCTIONS = {abs:{arity:1}, floor:{arity:1}, ceil:{arity:1}, num:{arity:1}, den:{arity:1},
+const FUNCTIONS = {__proto__:null, abs:{arity:1}, floor:{arity:1}, ceil:{arity:1}, num:{arity:1}, den:{arity:1},
                    min:{arity:2}, max:{arity:2}, gcd:{arity:2}, lcm:{arity:2}};
 const FN_LIST = "abs, floor, ceil, num, den, min, max, gcd and lcm";
 const absBig = n => n < ZERO ? -n : n;
@@ -1386,7 +1490,10 @@ function lazyOp(op, A, B, n){
 }
 function growthHTML(steps){
   if (!steps.length) return "";
-  const red = steps.map(s => s.bits), lazy = steps.map(s => s.lazyBits), last = steps.length - 1;
+  const pts = [];
+  steps.forEach(s => { if (s.series) pts.push(...s.series); else pts.push(s); });
+  const many = pts.length !== steps.length;
+  const red = pts.map(s => s.bits), lazy = pts.map(s => s.lazyBits), last = pts.length - 1;
   const note = lazy[last] === null
     ? "Without reduction the registers pass " + GROWTH_CAP.toLocaleString("en-US") + " bits; they are not formed for the steps left without a point."
     : lazy[last] + " bits without reduction against " + red[last] + " with it" + (red[last] ? ", a factor of " + (lazy[last] / red[last]).toFixed(1) : "") + ".";
@@ -1395,8 +1502,9 @@ function growthHTML(steps){
     "<span><span class='swatch' style='border-color:var(--base2)'></span>Algorithm 3, reduced after every step</span>" +
     "<span>" + esc(note) + "</span></div>";
   const cap = "<p class='step-note' style='margin:.7rem 0 0'>The length in bits of the longest of the four registers after each step. " +
-    "The unreduced fraction has the same value at every step; only its registers differ.</p>";
-  if (steps.length < 2) return legend + cap;
+    "The unreduced fraction has the same value at every step; only its registers differ." +
+    (many ? " A sum or a product gives one point for each of its terms." : "") + "</p>";
+  if (pts.length < 2) return legend + cap;
   const W = 720, H = 220, L = 52, R = 14, T = 14, B = 30;
   const maxY = Math.max(8, ...red, ...lazy.filter(v => v !== null));
   const x = i => L + (W - L - R) * (i / last), y = v => T + (H - T - B) * (1 - v / maxY);
@@ -1404,7 +1512,7 @@ function growthHTML(steps){
     arr.forEach((v, i) => { if (v === null){ pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1) + " "; pen = true; });
     return d.trim(); };
   const dots = (arr, colour) => arr.map((v, i) => v === null ? "" :
-    "<circle cx='" + x(i).toFixed(1) + "' cy='" + y(v).toFixed(1) + "' r='3' style='fill:var(" + colour + ")'/>").join("");
+    "<circle cx='" + x(i).toFixed(1) + "' cy='" + y(v).toFixed(1) + "' r='" + (pts.length > 60 ? 1.6 : 3) + "' style='fill:var(" + colour + ")'/>").join("");
   let grid = "";
   for (let s = 0; s <= 4; s++){
     const gv = maxY * s / 4, gy = y(gv);
@@ -1415,35 +1523,41 @@ function growthHTML(steps){
     "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='Register length in bits after each step, with and without reduction'>" + grid +
       "<line class='ax' x1='" + L + "' y1='" + T + "' x2='" + L + "' y2='" + (H - B) + "'/>" +
       "<line class='ax' x1='" + L + "' y1='" + (H - B) + "' x2='" + (W - R) + "' y2='" + (H - B) + "'/>" +
-      "<text class='tick' x='" + L + "' y='" + (H - B + 16) + "'>step 1</text>" +
-      "<text class='tick' x='" + (W - R) + "' y='" + (H - B + 16) + "' text-anchor='end'>step " + steps.length + "</text>" +
+      "<text class='tick' x='" + L + "' y='" + (H - B + 16) + "'>" + (many ? "first point" : "step 1") + "</text>" +
+      "<text class='tick' x='" + (W - R) + "' y='" + (H - B + 16) + "' text-anchor='end'>" + (many ? "point " + pts.length : "step " + steps.length) + "</text>" +
       "<text class='tick' x='" + (L + 6) + "' y='" + (T + 3) + "'>bits</text>" +
       "<path class='plot-lazy' d='" + path(lazy) + "'/>" + "<path class='plot-red' d='" + path(red) + "'/>" +
       dots(lazy, "--base3") + dots(red, "--base2") +
     "</svg></div></div>" + legend + cap;
 }
 
-/* ---------------- linear systems ---------------- */
-const hilbert = n => Array.from({length:n}, (_, i) =>
-  Array.from({length:n}, (_, j) => i + j === 0 ? "1" : "1/" + (i + j + 1)).join(" ") + " | 1").join("\n");
+/* ---------------- linear systems, determinants and inverses ---------------- */
+const hilbertRow = (n, i) => Array.from({length:n}, (_, j) => i + j === 0 ? "1" : "1/" + (i + j + 1)).join(" ");
+const hilbert = n => Array.from({length:n}, (_, i) => hilbertRow(n, i) + " | 1").join("\n");
+const hilbertMatrix = n => Array.from({length:n}, (_, i) => hilbertRow(n, i)).join("\n");
 const LIN_EXAMPLES = {
   small:"2 1 -1 | 8\n-3 -1 2 | -11\n-2 1 2 | -3",
   h4:hilbert(4), h8:hilbert(8),
-  sing:"1 2 3 | 6\n4 5 6 | 15\n7 8 9 | 24"
+  sing:"1 2 3 | 6\n4 5 6 | 15\n7 8 9 | 24",
+  inv3:"2 1 1\n1 3 2\n1 0 0",
+  mh5:hilbertMatrix(5)
 };
 const MAX_UNKNOWNS = 8;
+/* n lines of n + 1 numbers are a system; n lines of n numbers are a square matrix */
 function parseSystem(text, mode){
   const src = String(text);
   if (src.length > 3000) throw new Error("Keep the system under 3,000 characters.");
   const lines = src.split(/[\n;]/).map(l => l.replace(/\|/g, " ").trim()).filter(l => l);
   if (!lines.length) throw new Error("Write one equation per line: the coefficients, then the right-hand side.");
-  if (lines.length > MAX_UNKNOWNS) throw new Error("Keep it to " + MAX_UNKNOWNS + " equations.");
+  if (lines.length > MAX_UNKNOWNS) throw new Error("Keep it to " + MAX_UNKNOWNS + " lines.");
   const n = lines.length, decs = [];
+  let width = 0;
   const A = lines.map((l, i) => {
     const cells = l.split(/\s+/);
-    if (cells.length !== n + 1)
-      throw new Error("Line " + (i + 1) + " has " + cells.length + " numbers; with " + n + (n === 1 ? " equation" : " equations") +
-        " each line needs " + (n + 1) + ": " + n + (n === 1 ? " coefficient" : " coefficients") + " and the right-hand side.");
+    if (i === 0 && (cells.length === n || cells.length === n + 1)) width = cells.length;
+    if (cells.length !== width)
+      throw new Error("Line " + (i + 1) + " has " + cells.length + (cells.length === 1 ? " number" : " numbers") + "; with " + n + (n === 1 ? " line" : " lines") +
+        " each line needs " + (width ? width : (n + 1) + " (the coefficients and the right-hand side of a system) or " + n + " (a square matrix)") + ".");
     return cells.map(c => {
       let inp;
       try{ inp = parseInput(c, mode); }
@@ -1452,38 +1566,45 @@ function parseSystem(text, mode){
       return inp.X;
     });
   });
-  return {A, decs};
+  return {A, decs, kind:width === n ? "matrix" : "system"};
 }
 /* Gauss-Jordan elimination, every operation by Algorithm 3 and repeated in doubles with the same pivots.
-   A pivot is the first entry of the column whose value is not zero: with exact arithmetic no larger one is needed. */
+   A has n rows and at least n columns; the columns after the first n are carried along, so one right-hand side
+   gives the solution and the identity matrix gives the inverse. A pivot is the first entry of the column whose
+   value is not zero: with exact arithmetic no larger one is needed. The determinant is the product of the pivots,
+   with its sign changed once for every exchange of rows. */
 function solveSystem(A){
-  const n = A.length, t = tally();
+  const n = A.length, W = A[0].length, t = tally();
   let maxBits = 0;
   const cell = (X, d) => { const b = fracBits(X); if (b > maxBits) maxBits = b; return {X, d}; };
   const M = A.map(row => row.map(X => { const r = toRatio(X); return cell(reduceFraction(X[0], X[1]), nearestDouble(r[0], r[1])); }));
   const op = (o, a, b) => cell(tracedOp(o, a.X, b.X, t).R, FLOAT_OP[o](a.d, b.d));
   const pivots = [], snaps = [];
+  let det = {X:fromRatio(ONE, ONE), d:1}, odd = false;
   for (let k = 0; k < n; k++){
     let pr = -1;
     for (let i = k; i < n; i++) if (value(M[i][k].X[0]) !== ZERO){ pr = i; break; }
-    if (pr < 0) return {n, t, singular:true, col:k, pivots, snaps, maxBits, M:M.map(r => r.map(c => c.X))};
-    if (pr !== k){ const tmp = M[k]; M[k] = M[pr]; M[pr] = tmp; }
+    if (pr < 0) return {n, W, t, singular:true, col:k, pivots, snaps, maxBits, det:{X:fromRatio(ZERO, ONE), d:0}, M:M.map(r => r.map(c => c.X))};
+    if (pr !== k){ const tmp = M[k]; M[k] = M[pr]; M[pr] = tmp; odd = !odd; }
     const piv = M[k][k];
     pivots.push({col:k, from:pr, X:piv.X});
-    for (let j = k; j <= n; j++) M[k][j] = j === k ? {X:fromRatio(ONE, ONE), d:1} : op("div", M[k][j], piv);
+    det = {X:tracedOp("mul", det.X, piv.X, t).R, d:det.d * piv.d};
+    for (let j = k; j < W; j++) M[k][j] = j === k ? {X:fromRatio(ONE, ONE), d:1} : op("div", M[k][j], piv);
     for (let i = 0; i < n; i++){
       if (i === k) continue;
       const f = M[i][k];
       if (value(f.X[0]) === ZERO) continue;                 // zero exactly: nothing to eliminate in this row
-      for (let j = k; j <= n; j++) M[i][j] = j === k ? {X:fromRatio(ZERO, ONE), d:0} : op("sub", M[i][j], op("mul", f, M[k][j]));
+      for (let j = k; j < W; j++) M[i][j] = j === k ? {X:fromRatio(ZERO, ONE), d:0} : op("sub", M[i][j], op("mul", f, M[k][j]));
     }
     if (n <= 4) snaps.push(M.map(r => r.map(c => c.X)));
   }
-  return {n, t, singular:false, pivots, snaps, maxBits, x:M.map(r => r[n])};
+  if (odd) det = {X:tracedOp("sub", fromRatio(ZERO, ONE), det.X, t).R, d:-det.d};
+  return {n, W, t, singular:false, pivots, snaps, maxBits, det, x:M.map(r => r[n]), right:M.map(r => r.slice(n))};
 }
-const matrixHTML = M => "<div class='matwrap'><table class='mat'>" + M.map(r => "<tr>" +
-  r.map((X, j) => "<td" + (j === r.length - 1 ? " class='rhs'" : "") + ">" + ratioHTML(X) + "</td>").join("") + "</tr>").join("") + "</table></div>";
-/* the largest relative error of the double-precision solution, as a fraction, or null when it is exact */
+/* bar: the index of the column that follows the bar; −1 for none */
+const matrixHTML = (M, bar) => "<div class='matwrap'><table class='mat'>" + M.map(r => "<tr>" +
+  r.map((X, j) => "<td" + (j === (bar === undefined ? r.length - 1 : bar) ? " class='rhs'" : "") + ">" + ratioHTML(X) + "</td>").join("") + "</tr>").join("") + "</table></div>";
+/* the largest relative error of the double-precision values, as a fraction, or null when all are exact */
 function worstRelative(x){
   let worst = null, broken = false;
   for (const c of x){
@@ -1499,58 +1620,269 @@ function worstRelative(x){
 function runLinear(){
   const err = document.getElementById("lin-err"), box = document.getElementById("lin-out"), tallyBox = document.getElementById("lin-tally");
   err.textContent = "";
-  let sys, r;
+  let sys, r, isMatrix;
   try{
     sys = parseSystem(document.getElementById("lin-in").value, document.getElementById("decmode").value);
-    r = solveSystem(sys.A);
+    isMatrix = sys.kind === "matrix";
+    const n = sys.A.length;
+    r = solveSystem(isMatrix ? sys.A.map((row, i) => row.concat(Array.from({length:n}, (_, j) => fromRatio(i === j ? ONE : ZERO, ONE)))) : sys.A);
   }catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
   const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span>" + v + "</span></div>";
   const step = (title, rows, note, mark) => "<div class='step" + (mark ? " is-mark" : "") + "'><div class='step-title'>" + esc(title) + "</div><div class='step-rows'>" +
     rows.join("") + "</div>" + (note ? "<p class='step-note'>" + esc(note) + "</p>" : "") + "</div>";
   const out = [], n = r.n;
+  const withDouble = c => { const [p, q] = toRatio(c.X);
+    return fracHTML(c.X) + " <span class='reg wrapok'>&nbsp;= " + ratioHTML(c.X) + "</span>" +
+      "<div class='reg wrapok dim' style='margin-top:.3rem'>double: " + doubleHTML(p, q, c.d) + "</div>"; };
   if (sys.decs.length)
     out.push(step("Read the decimals as fractions of integers",
-      sys.decs.map(d => row("decimal", "<span class='reg'>" + decimalRowHTML(d) + "</span>")),
+      sys.decs.map(d => row("decimal", "<span class='reg wrapok'>" + decimalRowHTML(d) + "</span>")),
       "Each decimal is read once, before the elimination, by the rule of the section above."));
-  out.push(step("The system", [row(n + " × " + n + ", with its right-hand side", matrixHTML(sys.A))],
-    "Each entry is kept as a register fraction. The bar separates the right-hand side."));
+  out.push(isMatrix
+    ? step("The matrix", [row(n + " × " + n, matrixHTML(sys.A, -1))],
+        "Each entry is kept as a register fraction. The identity matrix is written beside it; the elimination that turns the left half into the identity leaves the inverse in the right half.")
+    : step("The system", [row(n + " × " + n + ", with its right-hand side", matrixHTML(sys.A))],
+        "Each entry is kept as a register fraction. The bar separates the right-hand side."));
   r.pivots.forEach((p, i) => {
     const rows = [row("pivot", "<span class='reg wrapok'>" + ratioHTML(p.X) + " <span class='dim'>in row " + (p.from + 1) +
       (p.from !== p.col ? ", exchanged with row " + (p.col + 1) : "") + "</span></span>")];
-    if (r.snaps[i]) rows.push(row("after the step", matrixHTML(r.snaps[i])));
+    if (r.snaps[i]) rows.push(row("after the step", matrixHTML(r.snaps[i], n)));
     if (n <= 4 || i === 0)
       out.push(step("Column " + (p.col + 1), rows, i === 0
         ? (n <= 4 ? "The pivot row is divided by the pivot, then a multiple of it is taken from every other row. Each of these is one operation of Algorithm 3."
-                  : "The pivot row is divided by the pivot, then a multiple of it is taken from every other row. The matrices in between are left out for a system this large; the other " + (n - 1) + " columns are treated in the same way.")
+                  : "The pivot row is divided by the pivot, then a multiple of it is taken from every other row. The matrices in between are left out for " + (isMatrix ? "a matrix" : "a system") + " this large; the other " + (n - 1) + " columns are treated in the same way.")
         : ""));
   });
   if (r.singular){
     out.push(step("Column " + (r.col + 1), [row("pivot", "<span class='dim'>every entry left in this column has the value zero</span>"),
-      row("the matrix now", matrixHTML(r.M))],
+      row("the matrix now", matrixHTML(r.M, n))],
       "The value of a register fraction is zero exactly when its numerator pair has the value zero, so this is certain and no tolerance is involved.", true));
-    box.innerHTML = out.join("") + "<div class='result'><span class='lbl'>No unique solution</span><span class='val'>the matrix is singular</span></div>" +
-      "<p class='step-note' style='padding:0 1.1rem 1rem'>The system has either no solution or infinitely many. In floating point the same column would usually hold a tiny non-zero number and the elimination would go on.</p>";
+    box.innerHTML = out.join("") + (isMatrix
+      ? "<div class='result'><span class='lbl'>Determinant</span><span class='val'>0: the matrix has no inverse</span></div>" +
+        "<p class='step-note' style='padding:0 1.1rem 1rem'>In floating point the same column would usually hold a tiny non-zero number, and the elimination would go on to an inverse that means nothing.</p>"
+      : "<div class='result'><span class='lbl'>No unique solution</span><span class='val'>the matrix is singular</span></div>" +
+        "<p class='step-note' style='padding:0 1.1rem 1rem'>The system has either no solution or infinitely many. In floating point the same column would usually hold a tiny non-zero number and the elimination would go on.</p>");
     tallyBox.innerHTML = tallyHTML(r.t);
     return;
   }
-  out.push(step("Solution", r.x.map((c, i) => {
-    const [p, q] = toRatio(c.X);
-    return row("x" + (i + 1), fracHTML(c.X) + " <span class='reg'>&nbsp;= " + ratioHTML(c.X) + "</span>" +
-      "<div class='reg wrapok dim' style='margin-top:.3rem'>double: " + doubleHTML(p, q, c.d) + "</div>");
-  }), "Under each unknown is the result of the same elimination in double-precision floating point, with its exact distance from the true value.", true));
-  const w = worstRelative(r.x);
+  const exchanges = r.pivots.filter(p => p.from !== p.col).length;
+  const detNote = "The determinant is the product of the pivots" + (exchanges ? ", with its sign changed for " + times(exchanges, "exchange") + " of rows." : "; no rows were exchanged.");
+  let cells, head;
+  if (isMatrix){
+    out.push(step("Determinant", [row("product of the pivots", withDouble(r.det))], detNote, true));
+    out.push(step("Inverse", [row(n + " × " + n, matrixHTML(r.right.map(rw => rw.map(c => c.X)), -1))],
+      "What the elimination left in the right half. Multiplied by the matrix above it gives the identity exactly.", true));
+    cells = r.right.flat().concat([r.det]);
+    head = "<div class='result'><span class='lbl'>Determinant</span><span class='val'>" + ratioHTML(r.det.X) + "</span></div>";
+  } else {
+    out.push(step("Solution", r.x.map((c, i) => row("x" + (i + 1), withDouble(c))),
+      "Under each unknown is the result of the same elimination in double-precision floating point, with its exact distance from the true value.", true));
+    cells = r.x;
+    const short = r.x.map(c => fullRatio(toRatio(c.X))).join(", ");
+    head = "<div class='result'><span class='lbl'>Exact solution</span><span class='val'>" +
+      (short.length <= 44 ? "(" + esc(short) + ")" : n + " unknowns, listed above") + "</span></div>";
+  }
+  const w = worstRelative(cells);
   const verdict = w.broken ? "the double-precision elimination leaves the range of a double"
     : w.worst ? "largest relative error in double precision: " + sciHTML(w.worst[0], w.worst[1])
     : "double precision gives the same values here";
-  const short = r.x.map(c => fullRatio(toRatio(c.X))).join(", ");
-  box.innerHTML = out.join("") +
-    "<div class='result'><span class='lbl'>Exact solution</span><span class='val'>" +
-      (short.length <= 44 ? "(" + esc(short) + ")" : n + " unknowns, listed above") + "</span></div>" +
+  box.innerHTML = out.join("") + head +
     "<div class='step'><div class='step-title'>How it compares</div><div class='step-rows'>" +
       row("against floating point", "<span class='reg wrapok'>" + verdict + "</span>") +
+      (isMatrix ? "" : row("determinant of the matrix", "<span class='reg wrapok'>" + ratioHTML(r.det.X) + "</span>")) +
       row("longest register met", "<span class='reg'>" + r.maxBits + " bits</span>") + "</div></div>";
   tallyBox.innerHTML = tallyHTML(r.t);
 }
+
+/* ---------------- polynomials ---------------- */
+const MAX_DEGREE = 12, MAX_CANDIDATES = 2000;
+const polyFromRoots = roots => { let c = [ONE]; for (const r of roots){ const nx = c.concat([ZERO]); c.forEach((v, i) => { nx[i + 1] -= v * BigInt(r); }); c = nx; } return c.join(" "); };
+const POLY_EXAMPLES = {
+  cubic:{c:"2 -3 -11 6", x:"1/3"},
+  wilk:{c:polyFromRoots([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), x:"12.00000000001"},
+  rep:{c:"4 -4 5 -4 1", x:"2"},
+  frac:{c:"1/2 -5/12 1/12", x:"0.1(6)"}
+};
+function parsePoly(text, mode){
+  const cells = String(text).trim().split(/[\s;]+/).filter(c => c), decs = [];
+  if (!cells.length) throw new Error("Write the coefficients from the highest power down, separated by spaces: 2 -3 -11 6 stands for 2x³ − 3x² − 11x + 6.");
+  if (cells.length > MAX_DEGREE + 1) throw new Error("Keep the degree to " + MAX_DEGREE + ", that is " + (MAX_DEGREE + 1) + " coefficients.");
+  let c = cells.map((s, i) => {
+    let inp;
+    try{ inp = parseInput(s, mode); }
+    catch(e){ throw new Error("Coefficient " + (i + 1) + ", “" + s.slice(0, 20) + "”: " + e.message); }
+    if (inp.dec && !decs.some(d => d.text === inp.text)) decs.push(inp);
+    return reduceFraction(inp.X[0], inp.X[1]);
+  });
+  while (c.length > 1 && value(c[0][0]) === ZERO) c = c.slice(1);                    // leading zeros carry no degree
+  return {c, decs};
+}
+/* Horner's scheme on register fractions: the list of the running values, the last one being p(x) */
+function hornerX(c, x, t){
+  const rows = [c[0]];
+  for (let i = 1; i < c.length; i++) rows.push(tracedOp("add", tracedOp("mul", rows[i - 1], x, t).R, c[i], t).R);
+  return rows;
+}
+/* ratios with a common factor taken out: R[i] = ints[i] × g / L, the ints whole and without a common divisor */
+function wholeCoefficients(R){
+  let L = ONE;
+  for (const [, q] of R) L = L / gcd(L, q) * q;
+  let ints = R.map(([p, q]) => p * (L / q)), g = ZERO;
+  for (const v of ints) g = gcd(g, absBig(v));
+  if (g === ZERO) g = ONE;
+  return ints.map(v => v / g);
+}
+function divisorsOf(n){
+  if (n === ONE) return [ONE];
+  if (n.toString().length > 40) return null;
+  const f = factorize(n);
+  if (f.composite !== ONE) return null;
+  let count = 1;
+  for (const [, e] of f.f) count *= e + 1;
+  if (count > MAX_CANDIDATES) return null;
+  let ds = [ONE];
+  for (const [p, e] of f.f){
+    const next = [];
+    let pw = ONE;
+    for (let i = 0; i <= e; i++){ for (const d of ds) next.push(d * pw); pw *= p; }
+    ds = next;
+  }
+  return ds.sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+}
+/* The rational roots with their multiplicities. Once the coefficients are whole, a root p/q in lowest terms has
+   p dividing the constant term and q dividing the leading coefficient; every such candidate is tried by Horner's
+   scheme, and a root is divided out as often as it occurs. Returns the factorisation
+   p(x) = K × product of (q x − p)^m × rest(x), where rest has whole coefficients and no rational root. */
+function rationalRoots(c){
+  const R = c.map(toRatio), t = tally();
+  let ints = wholeCoefficients(R), zero = 0, tried = 0, why = "";
+  while (ints.length > 1 && ints[ints.length - 1] === ZERO){ ints.pop(); zero++; }
+  const roots = zero ? [{r:[ZERO, ONE], m:zero}] : [];
+  let cur = ints.map(v => fromRatio(v, ONE));
+  if (ints.length > 1){
+    const d0 = divisorsOf(absBig(ints[ints.length - 1])), dn = divisorsOf(absBig(ints[0]));
+    if (!d0 || !dn) why = "the constant term or the leading coefficient is too large to be split into prime factors here";
+    else if (d0.length * dn.length * 2 > MAX_CANDIDATES) why = "there are more than " + MAX_CANDIDATES.toLocaleString("en-US") + " candidates";
+    else outer: for (const p of d0) for (const q of dn){
+      if (gcd(p, q) !== ONE) continue;
+      for (const sp of [p, -p]){
+        if (cur.length === 1) break outer;
+        tried++;
+        const x = fromRatio(sp, q);
+        let m = 0;
+        while (cur.length > 1){
+          const rows = hornerX(cur, x, t);
+          if (value(rows[rows.length - 1][0]) !== ZERO) break;
+          m++; cur = rows.slice(0, -1);                     // the running values are the quotient by (x − p/q)
+        }
+        if (m) roots.push({r:[sp, q], m});
+      }
+    }
+  }
+  let rest = wholeCoefficients(cur.map(toRatio));
+  if (rest[0] < ZERO) rest = rest.map(v => -v);
+  let kn = R[0][0], kd = R[0][1] * rest[0];
+  for (const {r, m} of roots) kd *= r[1] ** BigInt(m);
+  if (kd < ZERO){ kn = -kn; kd = -kd; }
+  const g = gcd(absBig(kn), kd) || ONE;
+  return {roots, rest, K:[kn / g, kd / g], tried, why, t};
+}
+/* a polynomial from its coefficients [p, q], highest power first */
+function polyHTML(R){
+  const n = R.length - 1;
+  let out = "";
+  R.forEach(([p, q], i) => {
+    if (p === ZERO && n > 0) return;
+    const d = n - i, coef = q === ONE ? absBig(p).toString() : absBig(p) + "/" + q;
+    const body = d === 0 ? coef : (coef === "1" ? "" : q === ONE ? coef : "(" + coef + ")") + "x" + (d > 1 ? "<sup>" + d + "</sup>" : "");
+    out += out ? (p < ZERO ? " − " : " + ") + body : (p < ZERO ? "−" : "") + body;
+  });
+  return out || "0";
+}
+function factoredHTML(f){
+  const sup = m => m > 1 ? "<sup>" + m + "</sup>" : "";
+  let out = f.roots.map(({r, m}) => (r[0] === ZERO ? "x" : "(" + polyHTML([[r[1], ONE], [-r[0], ONE]]) + ")") + sup(m)).join("");
+  if (f.rest.length > 1) out += "(" + polyHTML(f.rest.map(v => [v, ONE])) + ")";
+  const [kn, kd] = f.K, k = kd === ONE ? kn.toString().replace("-", "−") : (kn < ZERO ? "−" : "") + "(" + absBig(kn) + "/" + kd + ")";
+  if (!out) return k;
+  return (kd === ONE && absBig(kn) === ONE ? (kn < ZERO ? "−" : "") : k + " ") + out;
+}
+function runPoly(){
+  const err = document.getElementById("poly-err"), box = document.getElementById("poly-out"), tallyBox = document.getElementById("poly-tally");
+  err.textContent = "";
+  let P, xin, rows, f, t, dv;
+  try{
+    const mode = document.getElementById("decmode").value;
+    P = parsePoly(document.getElementById("poly-in").value, mode);
+    try{ xin = parseInput(document.getElementById("poly-x").value, mode); }
+    catch(e){ throw new Error("The point x: " + e.message); }
+    t = tally();
+    const x = reduceFraction(xin.X[0], xin.X[1]);
+    rows = hornerX(P.c, x, t);
+    const dbl = X => { const r = toRatio(X); return nearestDouble(r[0], r[1]); }, xd = dbl(x);
+    dv = dbl(P.c[0]);
+    for (let i = 1; i < P.c.length; i++) dv = dv * xd + dbl(P.c[i]);
+    f = rationalRoots(P.c);
+  }catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
+  const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span>" + v + "</span></div>";
+  const step = (title, rws, note, mark) => "<div class='step" + (mark ? " is-mark" : "") + "'><div class='step-title'>" + esc(title) + "</div><div class='step-rows'>" +
+    rws.join("") + "</div>" + (note ? "<p class='step-note'>" + esc(note) + "</p>" : "") + "</div>";
+  const out = [], n = P.c.length - 1, R = P.c.map(toRatio), xr = toRatio(xin.X), decs = P.decs.slice();
+  if (xin.dec && !decs.some(d => d.text === xin.text)) decs.push(xin);
+  if (decs.length)
+    out.push(step("Read the decimals as fractions of integers",
+      decs.map(d => row("decimal", "<span class='reg wrapok'>" + decimalRowHTML(d) + "</span>")),
+      "Each decimal is read once, before the arithmetic, by the rule of the section above."));
+  out.push(step("The polynomial", [row("p(x)", "<span class='reg wrapok'>" + polyHTML(R) + "</span>"),
+    row("degree", "<span class='reg'>" + n + "</span>")]));
+  const sgn = r => r[0] < ZERO ? "(" + plainRatio(r) + ")" : plainRatio(r);
+  out.push(step("Horner’s scheme at x = " + fullRatio(xr),
+    rows.map((b, i) => row(i === 0 ? "start with " + plainRatio(R[0]) : "⊗ x ⊕ " + sgn(R[i]), "<span class='reg wrapok'>" + ratioHTML(b) + "</span>")),
+    n === 0 ? "A constant needs no arithmetic." :
+    "Each line multiplies the value above it by x and adds the next coefficient: two operations of Algorithm 3, so degree " + n + " costs " + n + " of each."));
+  const last = rows[rows.length - 1], [vp, vq] = toRatio(last);
+  out.push(step("The value", [row("as a register fraction", fracHTML(last) + " <span class='reg wrapok'>&nbsp;= " + ratioHTML(last) + "</span>"),
+    row("in double precision", "<span class='reg wrapok'>" + doubleHTML(vp, vq, dv) + "</span>")],
+    "The second line is the same scheme in double-precision floating point, with its exact distance from the true value.", true));
+  const rootRows = f.roots.map(({r, m}) => row("x = " + fullRatio(r), "<span class='reg wrapok'>" + (m === 1 ? "a simple root" : "a root of multiplicity " + m) + "</span>"));
+  if (!f.roots.length) rootRows.push(row("roots", "<span class='reg wrapok'>" + (f.why ? "none found" : "none: no rational number is a root") + "</span>"));
+  rootRows.push(row("candidates tried", "<span class='reg wrapok'>" + (f.why ? "<span class='dim'>the search was not carried out: " + esc(f.why) + "</span>" : f.tried.toLocaleString("en-US")) + "</span>"));
+  rootRows.push(row("factorised", "<span class='reg wrapok'>" + factoredHTML(f) + "</span>"));
+  if (f.rest.length > 1 && !f.why)
+    rootRows.push(row("the last factor", "<span class='reg wrapok dim'>degree " + (f.rest.length - 1) + ", without a rational root" + (f.rest.length === 3 ? ", so it does not split over the rationals" : "") + "</span>"));
+  out.push(step("Rational roots", rootRows,
+    "Once the coefficients are made whole, a root p/q in lowest terms has p dividing the constant term and q dividing the leading coefficient. Every such candidate is tried by Horner’s scheme, and it is a root exactly when the value is zero, which needs no tolerance. A root found is divided out and tried again, which gives its multiplicity."));
+  box.innerHTML = out.join("") +
+    "<div class='result'><span class='lbl'>p(" + esc(fullRatio(xr).length <= 12 ? fullRatio(xr) : "x") + ")</span><span class='val'>" + ratioHTML(last) + "</span></div>";
+  tallyBox.innerHTML = tallyHTML(t);
+}
+
+/* ---------------- sums and products inside an expression ---------------- */
+const SERIES = {__proto__:null, sum:"add", prod:"mul"};
+const MAX_TERMS = 200, MAX_TERMS_TOTAL = 2000, SERIES_BITS = 20000;
+const SERIES_HELP = "A sum is written sum(k = 1..10, 1/k) and a product prod(k = 1..10, k): the index, its first and last whole value, a comma, then the term.";
+const TXT_OP = {add:"+", sub:"−", mul:"×", div:"÷"}, PREC = {add:1, sub:1, mul:2, div:2, pow:4};
+/* the tree of an expression written out again, with the brackets its shape needs */
+function exprText(n, min = 0){
+  if (n.num !== undefined){
+    const s = n.num.replace(",", ".").replace("-", "−");
+    return (n.num[0] === "-" && min > 1) || (n.num.includes("/") && min > 2) ? "(" + s + ")" : s;
+  }
+  if (n.v !== undefined) return n.v;
+  if (n.fn !== undefined) return n.fn + "(" + n.args.map(a => exprText(a)).join(", ") + ")";
+  if (n.series !== undefined) return n.series + "(" + n.k + " = " + exprText(n.lo) + ".." + exprText(n.hi) + ", " + exprText(n.body) + ")";
+  if (n.neg){ const s = "−" + exprText(n.R, 3); return min > 1 ? "(" + s + ")" : s; }
+  const p = PREC[n.op];
+  const s = n.op === "pow" ? exprText(n.L, 5) + "^" + exprText(n.R, 4) : exprText(n.L, p) + " " + TXT_OP[n.op] + " " + exprText(n.R, p + 1);
+  return p < min ? "(" + s + ")" : s;
+}
+const shortRatio = r => { const s = fullRatio(r); return s.length > 34 ? s.slice(0, 14) + "…" + s.slice(-8) : s; };
+const seriesText = s => s.kind + "(" + s.k + " = " + s.lo + ".." + s.hi + ", " + s.body + ")";
+const seriesTerms = s => !s.count ? "none: the range is empty"
+  : s.sample.map((e, i) => (s.count > s.sample.length && i === s.sample.length - 1 ? "…, " : "") + shortRatio(e.r)).join(", ");
+const seriesHow = s => !s.count ? "an empty " + (s.kind === "sum" ? "sum is 0" : "product is 1")
+  : "every term is formed by Algorithm 3 and " + (s.kind === "sum" ? "added by formula (7a)" : "multiplied in by formula (7c)") + ", with the reduction after each; only the result is shown";
+const texTT = s => "\\texttt{" + s.replace(/−/g, "-").replace(/×/g, "*").replace(/÷/g, "/").replace(/[_^]/g, c => c === "^" ? "\\^{}" : "\\_") + "}";
 
 /* ---------------- hero tape ---------------- */
 function buildTape(){
@@ -1879,6 +2211,7 @@ const CHECKS = [
   {id:"dec",   what:"Decimal input: p/q with q ≤ 31, rounded and truncated to 4, 6 and 9 digits, is read back as p/q; read exactly, the same digits give n/10^d", n:0},
   {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; whole powers against repeated multiplication; variables; comparisons inside an expression against the cross-product of the integers; the trace exported as text and as LaTeX; a continued fraction, its last convergent and a sum of unit fractions give back the value; the double nearest to p/q and its exact value as a fraction", n:0},
   {id:"lin",   what:"Linear systems and other bases: random systems of up to four equations, the solution put back into every equation with the independent rational; singular matrices recognised; the 8 × 8 Hilbert system against its known integer solution; binary and hexadecimal expansions give back p/q; the length of the registers recorded at every step; the functions against the independent rational; prime factors multiply back to the number", n:0},
+  {id:"more",  what:"Sums, matrices and polynomials: sums and products against the independent rational, the telescoping sum n/(n + 1), an expression written out again from its tree; determinant by cofactors and inverse multiplied back to the identity for random matrices of up to four rows, the 5 × 5 Hilbert matrix; Horner’s scheme against the independent rational; polynomials built from chosen rational roots give those roots back with their multiplicities, and the factorisation agrees with the polynomial at random points", n:0}
 ];
 function renderChecks(){
   document.getElementById("checks").innerHTML = CHECKS.map(c =>
@@ -2298,7 +2631,7 @@ function runChecks(){
       if (small !== "2,3,-1") ok = false;
       n += 4;
       const refuses = txt => { try{ parseSystem(txt, "exact"); }catch(e){ return true; } return false; };
-      for (const bad of ["", "1 2 3", "1 2\n3", "1 x | 2", "1 2 | 3\n4 5 | 6\n7 8 | 9", Array(10).join("1 1\n")]){ if (!refuses(bad)) ok = false; n++; }
+      for (const bad of ["", "1 2 3", "1 2\n3", "1 x | 2", "1 2 | 3 4\n5 6 | 7 8", Array(10).join("1 1\n")]){ if (!refuses(bad)) ok = false; n++; }
     }
     /* other bases: the digits, with the repeating block, give back p/q */
     for (const base of [2n, 16n]) for (let qi = 1; qi <= 70; qi++) for (let pi = -qi - 3; pi <= 2 * qi; pi += 1 + (qi > 25 ? 3 : 0)){
@@ -2385,6 +2718,135 @@ function runChecks(){
     finish(7, n, ok);
   }
 
+  /* 9. sums and products, determinant and inverse, polynomials */
+  {
+    let n = 0, ok = true;
+    const rnd = lcg(20261223), pick = m => Number(rnd() >> 33n) % m;
+    const val = txt => fullRatio(toRatio(evalExpr(txt, "exact").X));
+    const refuses = fn => { try{ fn(); }catch(e){ return true; } return false; };
+    for (const [txt, want] of [["sum(k = 1..10, k)", "55"], ["prod(k = 1..5, k)", "120"], ["sum(k = 1..4, 1/k)", "25/12"], ["sum(k = 3..2, k)", "0"],
+        ["prod(k = 3..2, k)", "1"], ["sum(i = 1..3, sum(j = 1..i, j))", "10"], ["n = 4; sum(k = 1..n, k^2)", "30"], ["sum(k = 0..5, 1/2^k)", "63/32"],
+        ["sum(k = -2..2, k)", "0"], ["k = 7; sum(k = 1..3, k) + k", "13"], ["sum(k = 1..3, max(k, 2))", "7"], ["sum(k = 1..2, 0.5)", "1"],
+        ["prod(k = 1..3, (k + 1)/k)", "4"], ["sum(k=1..3,k)×2", "12"], ["2^sum(k = 1..3, 1)", "8"], ["sum(k = 2×1..2+2, k)", "9"],
+        ["constructor = 2; constructor + 1", "3"]]){
+      if (val(txt) !== want) ok = false;
+      n++;
+    }
+    for (let N = 1; N <= 60; N++){                                                      // 1/(1·2) + … + 1/(N(N+1)) = N/(N+1)
+      if (val("sum(k = 1.." + N + ", 1/(k × (k + 1)))") !== N + "/" + (N + 1)) ok = false;
+      n++;
+    }
+    for (let i = 0; i < 300; i++){
+      const a = pick(9) - 4, len = pick(12), p = pick(9) - 4, r = pick(9) - 4, sh = 6 + pick(5), isSum = pick(3) > 0;
+      let want = isSum ? [ZERO, ONE] : [ONE, ONE];
+      for (let k = a; k < a + len; k++){
+        const term = refNorm(BigInt(p * k + r), BigInt(k + sh));
+        want = isSum ? refAdd(want, term) : refMul(want, term);
+      }
+      const R = evalExpr((isSum ? "sum" : "prod") + "(k = " + a + ".." + (a + len - 1) + ", (" + p + " × k + " + r + ") / (k + " + sh + "))", "exact"), got = toRatio(R.X);
+      if (got[0] !== want[0] || got[1] !== want[1] || R.steps.length !== 1 || R.steps[0].count !== len) ok = false;
+      n++;
+    }
+    for (const bad of ["sum(k = 1..300, k)", "sum(k = 1..3)", "sum(1..3, 1)", "sum(k = 1/2..3, k)", "sum(k = 0..2, 1/k)", "sum = 3", "sum(sum = 1..2, 1)",
+        "sum(abs = 1..2, 1)", "1..2", "sum(k = 1..2, k) .. 3", "sum(k = 1..50, sum(j = 1..50, 1))", "sum", "sum(k = 1..2, k = 1)", "sum(k = 1..400, 2^k)^400"]){
+      if (!refuses(() => evalExpr(bad, "exact"))) ok = false;
+      n++;
+    }
+    {
+      const R = evalExpr("sum(k = 1..20, 1/k^2)", "nearest"), T = traceText(R), X = traceLatex(R), G = growthHTML(R.steps);
+      if (R.steps.length !== 1 || R.steps[0].series.length !== 20 || Math.abs(R.d - 1.5961632439130233) > 1e-12) ok = false;
+      if (!T.includes("Step 1 of 1: sum(k = 1..20, 1 ÷ k^2)") || !T.includes("20 terms: 1, 1/4, 1/9, …, 1/400") || /<\/?[a-z]/.test(T)) ok = false;
+      if (!X.includes("\\sum_{\\mathit{k}=1}^{20} \\texttt{1 / k\\^{}2} &= ") || (G.match(/<circle/g) || []).length !== 40) ok = false;
+      if (R.steps[0].series.some(pt => pt.bits < 1 || pt.lazyBits === null)) ok = false;
+      n += 8;
+      for (const txt of ["1 / (3/4)", "-2^2", "(-2)^2", "2^-3", "2^3^2", "(2^3)^2", "1 - (2 - 3)", "6 / (2 × 3)", "-(1/2 + 1/3) × 6", "max(1/2, 2/3) - abs(-3)",
+          "(1/2)^2 / (3/4)", "2 × -3", "1 - -1", "1 / 2/3", "3/4 × 2", "(1 + 2) × (3 − 4) / 5", "sum(k = 1..4, -k^2 / (k + 1)) × 2", "0,5 + 1/4", "-(-(1/3))"]){
+        const back = exprText(parseExpr(txt)[0].tree);
+        if (val(back) !== val(txt) || exprText(parseExpr(back)[0].tree) !== back) ok = false;
+        n++;
+      }
+    }
+
+    /* determinant and inverse */
+    const refDet = M => M.length === 1 ? M[0][0] : M[0].reduce((acc, a, j) => {
+      const minor = refDet(M.slice(1).map(row => row.filter((_, c) => c !== j)));
+      const term = refMul(a, minor);
+      return j % 2 ? refSub(acc, term) : refAdd(acc, term);
+    }, [ZERO, ONE]);
+    const augment = A => A.map((row, i) => row.concat(A.map((_, j) => fromRatio(i === j ? ONE : ZERO, ONE))));
+    for (let i = 0; i < 260; i++){
+      const N = 1 + pick(4), R = Array.from({length:N}, () => Array.from({length:N}, () => refNorm(BigInt(pick(13) - 6), BigInt(1 + pick(4)))));
+      if (i % 5 === 0 && N > 1) R[N - 1] = R[0].map(c => refMul(c, [3n, 2n]));           // a singular one
+      const A = R.map(row => row.map(c => fromRatio(c[0], c[1]))), S = solveSystem(augment(A)), d = refDet(R), got = toRatio(S.det.X);
+      if (got[0] !== d[0] || got[1] !== d[1] || S.singular !== (d[0] === ZERO)) ok = false;
+      if (!S.singular){
+        const inv = S.right.map(row => row.map(c => toRatio(c.X)));
+        for (let a = 0; a < N; a++) for (let b = 0; b < N; b++){
+          let sum = [ZERO, ONE];
+          for (let k = 0; k < N; k++) sum = refAdd(sum, refMul(R[a][k], inv[k][b]));
+          if (sum[0] !== (a === b ? ONE : ZERO) || sum[1] !== ONE) ok = false;
+        }
+      }
+      n += 2;
+    }
+    {
+      const H = parseSystem(LIN_EXAMPLES.mh5, "exact"), S = solveSystem(augment(H.A)), inv = S.right.map(row => row.map(c => fullRatio(toRatio(c.X))));
+      if (H.kind !== "matrix" || fullRatio(toRatio(S.det.X)) !== "1/266716800000" || inv[0].join(" ") !== "25 -300 1050 -1400 630" || inv[4][4] !== "44100") ok = false;
+      const Q = parseSystem(LIN_EXAMPLES.small, "exact"), Z = solveSystem(Q.A);
+      if (Q.kind !== "system" || fullRatio(toRatio(Z.det.X)) !== "-1" || Z.x.map(c => fullRatio(toRatio(c.X))).join(" ") !== "2 3 -1") ok = false;
+      const E = solveSystem(augment(parseSystem("0 1\n1 0", "exact").A));                // one exchange of rows: the sign changes
+      if (fullRatio(toRatio(E.det.X)) !== "-1" || E.det.d !== -1) ok = false;
+      if (!refuses(() => parseSystem("1 2 3\n4 5", "exact")) || !refuses(() => parseSystem("1 2 3 4\n5 6 7 8", "exact")) || !refuses(() => parseSystem("1 2\n3 4 5", "exact"))) ok = false;
+      n += 12;
+    }
+
+    /* polynomials */
+    const refHorner = (C, x) => C.reduce((acc, c) => refAdd(refMul(acc, x), c), [ZERO, ONE]);
+    const refPolyMul = (P, Q) => { const out = Array.from({length:P.length + Q.length - 1}, () => [ZERO, ONE]);
+      P.forEach((a, i) => Q.forEach((b, j) => { out[i + j] = refAdd(out[i + j], refMul(a, b)); })); return out; };
+    for (let i = 0; i < 300; i++){
+      const C = Array.from({length:1 + pick(8)}, () => refNorm(BigInt(pick(41) - 20), BigInt(1 + pick(9)))), x = refNorm(BigInt(pick(41) - 20), BigInt(1 + pick(9)));
+      const rows = hornerX(C.map(c => fromRatio(c[0], c[1])), fromRatio(x[0], x[1]), tally()), got = toRatio(rows[rows.length - 1]), want = refHorner(C, x);
+      if (got[0] !== want[0] || got[1] !== want[1] || rows.length !== C.length) ok = false;
+      n++;
+    }
+    const IRREDUCIBLE = [[[ONE, ONE]], [[ONE, ONE], [ZERO, ONE], [ONE, ONE]], [[ONE, ONE], [ZERO, ONE], [-2n, ONE]], [[2n, ONE], [ONE, ONE], [3n, ONE]],
+                         [[ONE, ONE], [ZERO, ONE], [ZERO, ONE], [ZERO, ONE], [ONE, ONE]]];
+    for (let i = 0; i < 160; i++){
+      const want = new Map();
+      let P = IRREDUCIBLE[pick(IRREDUCIBLE.length)];
+      for (let k = pick(5); k > 0; k--){
+        const r = refNorm(BigInt(pick(11) - 5), BigInt(1 + pick(4))), key = fullRatio(r);
+        want.set(key, (want.get(key) || 0) + 1);
+        P = refPolyMul(P, [[ONE, ONE], [-r[0], r[1]]]);
+      }
+      const scale = refNorm(BigInt(1 + pick(9)) * (pick(2) ? ONE : -ONE), BigInt(1 + pick(6)));
+      P = P.map(c => refMul(c, scale));
+      const F = rationalRoots(P.map(c => fromRatio(c[0], c[1])));
+      if (F.why || F.roots.length !== want.size || F.roots.some(({r, m}) => want.get(fullRatio(r)) !== m)) ok = false;
+      for (let k = 0; k < 3; k++){                                                      // K × Π (q x − p)^m × rest(x) = p(x)
+        const x = refNorm(BigInt(pick(31) - 15), BigInt(1 + pick(7)));
+        let v = refMul(F.K, refHorner(F.rest.map(c => [c, ONE]), x));
+        for (const {r, m} of F.roots) for (let e = 0; e < m; e++) v = refMul(v, refSub(refMul([r[1], ONE], x), [r[0], ONE]));
+        const w = refHorner(P, x);
+        if (v[0] !== w[0] || v[1] !== w[1]) ok = false;
+      }
+      n += 4;
+    }
+    {
+      const roots = txt => { const F = rationalRoots(parsePoly(txt, "exact").c); return F.roots.map(({r, m}) => fullRatio(r) + "^" + m).join(" ") + " | " + plainText(factoredHTML(F)); };
+      if (roots("2 -3 -11 6") !== "1/2^1 -2^1 3^1 | 2 (2x − 1)(x + 2)(x − 3)".replace("2 (2x", "(2x")) ok = false;
+      if (roots("1 0 0 0 1") !== " | (x^4 + 1)" || roots("1 0 0") !== "0^2 | x^2" || roots("5") !== " | 5" || roots("0 0 -3 6") !== "2^1 | −3 (x − 2)") ok = false;
+      if (roots("4 -4 5 -4 1") !== "1/2^2 | (2x − 1)^2(x^2 + 1)" || roots("1/2 -5/12 1/12") !== "1/2^1 1/3^1 | (1/12) (2x − 1)(3x − 1)") ok = false;
+      if (roots(POLY_EXAMPLES.wilk.c).split(" | ")[0] !== [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(v => v + "^1").join(" ")) ok = false;
+      if (plainText(polyHTML([[ONE, ONE], [-ONE, 2n], [ZERO, ONE], [3n, ONE]])) !== "x^3 − (1/2)x^2 + 3") ok = false;
+      for (const bad of ["", "1 a", "1 2 3 4 5 6 7 8 9 10 11 12 13 14", "1/0 2"]){ if (!refuses(() => parsePoly(bad, "exact"))) ok = false; n++; }
+      if (parsePoly("0 0", "exact").c.length !== 1) ok = false;
+      n += 10;
+    }
+    finish(8, n, ok);
+  }
+
   document.getElementById("checks-total").textContent = anyFailed
     ? "A check failed in this browser — please report it as an issue on GitHub."
     : total.toLocaleString("en-US") + " checks passed in this browser, with no discrepancies. The paper reports 7,082,503 checks from the full Python suite.";
@@ -2400,6 +2862,8 @@ document.getElementById("theme").addEventListener("click", () => setTheme(THEMES
 runExpr();
 document.getElementById("lin-in").value = LIN_EXAMPLES.small;
 runLinear();
+const setPoly = k => { const e = POLY_EXAMPLES[k] || POLY_EXAMPLES.cubic; document.getElementById("poly-in").value = e.c; document.getElementById("poly-x").value = e.x; runPoly(); };
+setPoly("cubic");
 runPair();
 drawSquares(5);
 renderChecks();
@@ -2410,7 +2874,10 @@ document.getElementById("calc-go").addEventListener("click", runTrace);
 ["fa","fb"].forEach(id => document.getElementById(id)
   .addEventListener("keydown", e => { if (e.key === "Enter") runTrace(); }));
 document.getElementById("op").addEventListener("change", runTrace);
-document.getElementById("decmode").addEventListener("change", () => { runTrace(); runExpr(); runLinear(); });
+document.getElementById("decmode").addEventListener("change", () => { runTrace(); runExpr(); runLinear(); runPoly(); });
+document.getElementById("poly-go").addEventListener("click", runPoly);
+document.getElementById("poly-ex").addEventListener("change", e => setPoly(e.target.value));
+["poly-in", "poly-x"].forEach(id => document.getElementById(id).addEventListener("keydown", e => { if (e.key === "Enter") runPoly(); }));
 document.getElementById("lin-go").addEventListener("click", runLinear);
 document.getElementById("lin-ex").addEventListener("change", e => {
   document.getElementById("lin-in").value = LIN_EXAMPLES[e.target.value] || LIN_EXAMPLES.small;

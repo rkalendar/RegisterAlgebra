@@ -173,10 +173,11 @@ transcription of the algorithms, not `rau.py`.
 | Encode an integer | The canonical pair of any integer, with the operations it costs |
 | Compute with fractions | One operation on two values, traced step by step: cross-products, formulas (7a)–(7d), evaluation and cancellation by the gcd, with the operation count. The result can be sent back to the first field to continue. The last entry of the operation list compares the two values (`<`, `=`, `>`) from the same cross-products, without a division |
 | Chain the operations | A whole expression, such as `(1/3 + 1/6) × 2`, evaluated one operation at a time by Algorithm 3; nothing is rounded between the steps. It accepts `+ − × ÷` (or `*` and `/`), `^` for a power with a whole exponent between −512 and 512, brackets, integers, fractions and decimals, up to 12 operations. A power is computed by repeated squaring and counts as one operation. A value can be named and used again, `a = 1/3; a + a × 2`, and the last part may be a comparison, `1/3 + 1/6 = 1/2`, answered true or false. The expressions of a visit are listed under the field, and the trace can be copied as text or as LaTeX |
-| Solve a linear system | Gaussian elimination by Algorithm 3 on a system of up to eight equations, with the same elimination repeated in double precision. On the 8 × 8 Hilbert matrix floating point is off by about 10⁻⁸ in relative terms; the exact solution is the integers it should be. A singular matrix is recognised with certainty |
+| Solve a linear system | Gaussian elimination by Algorithm 3 on a system of up to eight equations, with the same elimination repeated in double precision. On the 8 × 8 Hilbert matrix floating point is off by about 10⁻⁸ in relative terms; the exact solution is the integers it should be. A singular matrix is recognised with certainty. Lines without a right-hand side are read as a square matrix, and the page gives its determinant and its inverse |
+| A polynomial | Horner's scheme by Algorithm 3 at a rational point, repeated in double precision, and every rational root with its multiplicity. Beside the root 12 of the polynomial with the roots 1 to 12 floating point gets even the sign wrong |
 | The representative matters | Non-canonical pairs, normalisation in register space, and the growth of the raw product |
 | Why reduction is not optional | Register size of a harmonic sum with and without reduction |
-| Checks running in this page | A reduced version of the validation, about 548,000 checks, run in the visitor's browser |
+| Checks running in this page | A reduced version of the validation, about 550,000 checks, run in the visitor's browser |
 
 A decimal typed into the page is read by the rule of the
 [previous section](#decimal-input), or exactly as written if that is selected.
@@ -227,6 +228,12 @@ expression: `abs`, `floor`, `ceil`, `num` and `den` take one value; `min`,
 `gcd(1/2, 1/3)` is 1/6, the largest number of which both are whole multiples,
 and `lcm(1/2, 1/3)` is 1. Inside a function a decimal is written with a point,
 since the comma separates the values.
+
+A sum over a whole index is written `sum(k = 1..20, 1/k^2)` and a product
+`prod(k = 1..10, k)`. The terms, up to 200 of them, are formed and accumulated
+by Algorithm 3 and count as one step of the trace; the chart of the register
+length then has one point for each term, so the growth of a harmonic sum can be
+followed term by term.
 
 The page follows the colour scheme of the system; the button at the top
 switches between that, dark and light, and the choice is kept in the browser.
