@@ -170,10 +170,10 @@ transcription of the algorithms, not `rau.py`.
 | --- | --- |
 | Encode an integer | The canonical pair of any integer, with the operations it costs |
 | Compute with fractions | One operation on two values, traced step by step: cross-products, formulas (7a)–(7d), evaluation and cancellation by the gcd, with the operation count. The result can be sent back to the first field to continue. The last entry of the operation list compares the two values (`<`, `=`, `>`) from the same cross-products, without a division |
-| Chain the operations | A whole expression, such as `(1/3 + 1/6) × 2`, evaluated one operation at a time by Algorithm 3; nothing is rounded between the steps. It accepts `+ − × ÷` (or `*` and `/`), `^` for a power with a whole exponent between −512 and 512, brackets, integers, fractions and decimals, up to 12 operations. A power is computed by repeated squaring and counts as one operation |
+| Chain the operations | A whole expression, such as `(1/3 + 1/6) × 2`, evaluated one operation at a time by Algorithm 3; nothing is rounded between the steps. It accepts `+ − × ÷` (or `*` and `/`), `^` for a power with a whole exponent between −512 and 512, brackets, integers, fractions and decimals, up to 12 operations. A power is computed by repeated squaring and counts as one operation. A value can be named and used again, `a = 1/3; a + a × 2`, and the last part may be a comparison, `1/3 + 1/6 = 1/2`, answered true or false. The expressions of a visit are listed under the field, and the trace can be copied as text or as LaTeX |
 | The representative matters | Non-canonical pairs, normalisation in register space, and the growth of the raw product |
 | Why reduction is not optional | Register size of a harmonic sum with and without reduction |
-| Checks running in this page | A reduced version of the validation, about 528,000 checks, run in the visitor's browser |
+| Checks running in this page | A reduced version of the validation, about 531,000 checks, run in the visitor's browser |
 
 A decimal typed into the page is read by the rule of the
 [previous section](#decimal-input), or exactly as written if that is selected.
@@ -202,6 +202,15 @@ Under an exact result the page writes the value out in other forms:
 
 The last line is the only place where the page uses floating point for a
 value (the chart is the other use); the register arithmetic above it does not.
+
+In an expression the parts are separated by semicolons. A part that opens with
+a name and a single `=` sets a variable; the last part gives the result. It may
+be a comparison with `<`, `>`, `=`, `≤`, `≥` or `≠` (also `<=`, `>=`, `!=`), which
+is settled by cross-multiplication, as `frac_cmp` does; to compare a lone
+variable write `==`. Nothing of the list of earlier expressions is stored once
+the page is closed. **Copy as text** and **Copy as LaTeX** put the whole trace,
+with the registers of every step, on the clipboard and into a box under the
+field; the LaTeX is an `align*` block and needs `amsmath`.
 
 **Copy link** puts the current example into the part of the address after `#`,
 so that it can be passed on:
