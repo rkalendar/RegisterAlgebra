@@ -6,3 +6,7 @@ venv/
 .idea/
 .vscode/
 .DS_Store
+rau_frac
+rau_word
+*.exe
+*.obj
