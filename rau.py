@@ -27,6 +27,15 @@ Version 1.1 (revision).  Changes with respect to 1.0:
   * the input/output invariants of every rational operation are stated
     explicitly, and from_ratio_reduced builds a fraction in normal form.
 
+Version 1.2.  Additions with respect to 1.1; Algorithms 1-3 are unchanged
+and every number reported in the paper is still produced by the same code:
+  * decimal_to_ratio, from_decimal and simplest_between read a decimal
+    string as a ratio of integers, "0.166667" as 1/6, and a decimal with
+    its repeating block in brackets, "0.1(6)", exactly;
+  * frac_cmp orders two admissible fractions from the cross-products of
+    relation (6b).
+These additions are interface code and are not described in the paper.
+
 Supplementary Material S1.  Requires Python >= 3.8; no dependencies.
 """
 
