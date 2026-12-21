@@ -36,7 +36,7 @@ and every number reported in the paper is still produced by the same code:
     relation (6b).
 These additions are interface code and are not described in the paper.
 
-Additions after release 1.2.0, likewise outside the paper:
+Version 1.3.  Additions with respect to 1.2, likewise outside the paper:
   * frac_pow raises an admissible fraction to a whole power by repeated
     squaring, every product being formula (7c);
   * continued_fraction, convergents and from_continued_fraction pass

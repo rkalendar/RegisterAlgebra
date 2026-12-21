@@ -108,12 +108,12 @@ integer* is a tuple `(a, b)`; a *register fraction* is a tuple of two of them.
 | Normalisation (Algorithm 2) | `normalize`, `reg_mul_norm`, `gcd`, `reduce_fraction`, `is_admissible`, `is_normal` | `normalize` works in register space, formula (3d), without evaluating the pair; `reduce_fraction` evaluates the pair, strictly for cancellation, and rejects zero-valued denominators |
 | Rationals (Algorithm 3) | `frac_add`, `frac_sub`, `frac_mul`, `frac_div`, `frac_eq` | Formulas (6b), (7a)–(7d); any admissible operands in, normal form out |
 | Order | `frac_cmp` | Added in release 1.2.0. Returns −1, 0 or 1 from the two cross-products of (6b); no quotient is formed and nothing is reduced. Denominators of negative value are allowed |
-| Powers | `frac_pow` | Added after release 1.2.0. `frac_pow(X, n)` raises an admissible fraction to a whole power `n` by repeated squaring; every product is formula (7c) followed by reduction. A negative exponent turns the base over first. `0` to the power `0` raises `ValueError` |
+| Powers | `frac_pow` | Added in release 1.3.0. `frac_pow(X, n)` raises an admissible fraction to a whole power `n` by repeated squaring; every product is formula (7c) followed by reduction. A negative exponent turns the base over first. `0` to the power `0` raises `ValueError` |
 | Lazy variants | `frac_add_lazy`, `frac_sub_lazy`, `frac_mul_lazy`, `frac_div_lazy` | The same formulas without reduction — the growth studied by `e4`; zero-valued denominators and zero divisors are rejected here too |
 | Classical variants (Section 11.4) | `frac_add_opt`, `frac_sub_opt`, `frac_mul_opt`, `frac_div_opt` | Decode the registers, run Knuth's algorithm with input-side cancellation on plain integers, re-encode. They do **not** execute formulas (7a)–(7d) and require operands in normal form |
 | Constructors | `from_int`, `from_ratio`, `from_ratio_reduced`, `as_ratio`, `to_ratio` | Interface code, not part of the operation set. `from_ratio` encodes verbatim (unreduced); `from_ratio_reduced` returns normal form, like `Fraction(p, q)` |
 | Decimal input | `from_decimal`, `decimal_to_ratio`, `simplest_between` | Interface code, added in release 1.2.0 and not part of the paper. Reads a decimal string as a ratio of integers; see [Decimal input](#decimal-input) |
-| Continued fractions | `continued_fraction`, `convergents`, `from_continued_fraction` | Interface code, added after release 1.2.0 and not part of the paper. `continued_fraction(from_ratio(355, 113))` is `[3, 7, 16]`, and `convergents([3, 7, 16])` is `[(3, 1), (22, 7), (355, 113)]` |
+| Continued fractions | `continued_fraction`, `convergents`, `from_continued_fraction` | Interface code, added in release 1.3.0 and not part of the paper. `continued_fraction(from_ratio(355, 113))` is `[3, 7, 16]`, and `convergents([3, 7, 16])` is `[(3, 1), (22, 7), (355, 113)]` |
 
 ## Decimal input
 
@@ -357,17 +357,19 @@ Software (version 1.1.0, GitHub release `v.1.1.0`):
 
 The DOI above identifies version 1.1.0, the version described in the revised
 manuscript; cite it for anything the paper reports. For the additions listed
-below, cite version 1.2.0 (GitHub release `v1.2.0`):
+below, cite the version that contains them, by the DOI given in the table. The
+latest is version 1.3.0 (GitHub release `v1.3.0`):
 
 > Kalendar, R. (2026). *RegisterAlgebra: reference implementation of exact
-> register arithmetic* (Version 1.2.0) [Computer software]. Zenodo.
-> https://doi.org/10.5281/zenodo.25473950
+> register arithmetic* (Version 1.3.0) [Computer software]. Zenodo.
+> https://doi.org/10.5281/zenodo.21630724
 
 https://doi.org/10.5281/zenodo.21630724 stands for all versions and resolves to
 the latest one.
 
 | Version | Released | DOI | What changed |
 | --- | --- | --- | --- |
+| 1.3.0 | 2026-12-21 | [10.5281/zenodo.21630724](https://doi.org/10.5281/zenodo.21630724) (all versions) | Algorithms 1–3 unchanged. Added: `frac_pow`; `continued_fraction`, `convergents` and `from_continued_fraction`. The [demonstration page](#the-demonstration-page) gained whole powers, variables and comparisons inside an expression, the continued fraction, mixed number and unit fractions of a result, the list of earlier expressions, and the trace as text or LaTeX |
 | 1.2.0 | 2026-12-21 | [10.5281/zenodo.25473950](https://doi.org/10.5281/zenodo.25473950) | Algorithms 1–3 unchanged. Added: the [decimal reader](#decimal-input), including repeating decimals; `frac_cmp`; the shift-and-mask and machine-word variants of [Beyond the paper](#beyond-the-paper-shifts-masks-and-machine-words). The [demonstration page](#the-demonstration-page) gained decimal input, expressions, comparison, written-out results and example links |
 | 1.1.0 | 2026-11-22 | [10.5281/zenodo.24434511](https://doi.org/10.5281/zenodo.24434511) | The version described in the revised manuscript: admissibility by value, normalisation in register space, explicit invariants |
 | 1.0.0 | 2026-07-27 | [10.5281/zenodo.21630725](https://doi.org/10.5281/zenodo.21630725) | First archived version |
