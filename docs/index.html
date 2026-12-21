@@ -82,6 +82,8 @@
   .reg .a-val{color:var(--base2)}
   .reg .b-val{color:var(--base3)}
   .dim{color:var(--ink-soft);font-weight:400;white-space:normal}
+  .per{color:var(--mark)}
+  .wrapok{white-space:normal;overflow-wrap:anywhere}
   .phi{font-family:var(--mono);font-size:.78rem;color:var(--ink-soft);display:block;margin-top:.15rem}
   .frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.35}
   .frac > span:first-child{border-bottom:1px solid var(--rule);padding-bottom:.1rem}
@@ -115,6 +117,10 @@
     border-radius:2px;padding:.58rem 1.1rem;cursor:pointer
   }
   button:hover{background:var(--base2);border-color:var(--base2)}
+  button.ghost{background:transparent;color:var(--ink)}
+  button.ghost:hover{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+  .field.wide{flex:1 1 20rem}
+  .field.wide input{width:100%;box-sizing:border-box}
   .err{color:var(--mark);font-family:var(--cond);font-size:.85rem;margin:.4rem 0 0;min-height:1.2em}
 
   /* ---------- panels ---------- */
@@ -205,7 +211,7 @@
 <header class="top">
   <p class="eyebrow">Register Algebra · interactive demonstration</p>
   <h1>Every number here is <span class="n2">two</span> integers, read as <span class="n2">2a</span> + <span class="n3">3b</span>.</h1>
-  <p class="lede">An integer is a pair of arbitrary-precision registers. A rational is a pair of pairs whose denominator has non-zero value; the quotient of numerator by denominator is never formed. This page runs the paper's algorithms in your browser. All arithmetic is done on <strong>BigInt</strong>; floating point is used only to draw the chart.</p>
+  <p class="lede">An integer is a pair of arbitrary-precision registers. A rational is a pair of pairs whose denominator has non-zero value; the quotient of numerator by denominator is never formed. This page runs the paper's algorithms in your browser. All arithmetic is done on <strong>BigInt</strong>; floating point is used only to draw the chart and, for contrast, in the double-precision line printed under a result.</p>
 
   <div class="tape" id="tape" role="group" aria-label="Worked trace of (1/3 + 1/6) × 2" tabindex="0"></div>
   <p class="tape-note">At the two marked stations the registers are evaluated to integers and divided exactly by their greatest common divisor; halving then restores the canonical form, as it does when the operands are encoded. These are the integer divisions of the system. What never happens is the division of a numerator by its denominator.</p>
@@ -258,11 +264,30 @@
       </select>
     </div>
     <button id="calc-go" type="button">Run trace</button>
+    <button id="calc-chain" type="button" class="ghost" title="Put the result into the first field and run the operation again">Result → first value</button>
   </div>
   <p class="err" id="calc-err" role="status"></p>
 
   <div class="panel" id="trace"></div>
   <div class="tally" id="tally"></div>
+</section>
+
+<section>
+  <div class="sec-head"><h2>Chain the operations</h2><span class="ref">§8 algorithm 3, step after step</span></div>
+  <p class="sec-lede">A whole expression can be evaluated in one go. Each operation is carried out by Algorithm 3, and its reduced result, still a register fraction, is the operand of the next one; nothing is rounded between the steps. Write + − × ÷ (or * and /) and brackets. A number may be an integer, a fraction such as 3/4, or a decimal, which is read as the setting above prescribes.</p>
+  <p class="sec-lede">Under the exact value the page writes it out as a decimal, by long division of the two integers once the computation is over, and repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
+
+  <div class="controls">
+    <div class="field wide">
+      <label for="ex-in">Expression</label>
+      <input type="text" id="ex-in" value="(1/3 + 1/6) × 2" spellcheck="false" autocomplete="off">
+    </div>
+    <button id="ex-go" type="button">Evaluate</button>
+  </div>
+  <p class="err" id="ex-err" role="status"></p>
+
+  <div class="panel" id="ex-out"></div>
+  <div class="tally" id="ex-tally"></div>
 </section>
 
 <section>
@@ -507,6 +532,236 @@ function ratioHTML(X){
   return q === ONE ? clip(p) : clip(p) + " / " + clip(q);
 }
 
+/* ---------------- a result written out: decimal expansion, double precision ----------------
+   Nothing here takes part in the register arithmetic. The decimal expansion is the
+   long division of two integers after the computation is over; the double-precision
+   value is computed separately, in the browser's binary64, and only compared. */
+const TEN = 10n;
+function decimalExpansion(p, q, maxDigits = 4000){          // q > 0
+  const neg = p < ZERO, a = neg ? -p : p;
+  const ip = a / q; let r = a % q;
+  const seen = new Map(); let digits = "", start = -1;
+  while (r !== ZERO && digits.length < maxDigits){
+    if (seen.has(r)){ start = seen.get(r); break; }         // the remainder came back: a period
+    seen.set(r, digits.length);
+    r *= TEN; digits += (r / q).toString(); r %= q;
+  }
+  if (r !== ZERO && start < 0 && seen.has(r)) start = seen.get(r);
+  return {neg, ip, digits, start, done: r === ZERO || start >= 0};
+}
+function decimalHTML(p, q){
+  const SHOW = 60, e = decimalExpansion(p, q);
+  const head = (e.neg ? "-" : "") + clip(e.ip);
+  const plural = (n, w) => n.toLocaleString("en-US") + " " + w + (n === 1 ? "" : "s");
+  if (!e.digits) return head;
+  if (e.start < 0 && e.done)
+    return e.digits.length <= SHOW
+      ? head + "." + e.digits
+      : head + "." + e.digits.slice(0, SHOW) + "… <span class='dim'>(ends after " + plural(e.digits.length, "digit") + ")</span>";
+  if (!e.done)
+    return head + "." + e.digits.slice(0, SHOW) + "… <span class='dim'>(no repetition within " + plural(e.digits.length, "digit") + ")</span>";
+  const pre = e.digits.slice(0, e.start), per = e.digits.slice(e.start);
+  const what = "the block in brackets, " + plural(per.length, "digit") + ", repeats for ever";
+  if (e.digits.length <= SHOW)
+    return head + "." + pre + "(<span class='per'>" + per + "</span>) <span class='dim'>(" + what + ")</span>";
+  return head + "." + e.digits.slice(0, SHOW) + "… <span class='dim'>(a block of " + plural(per.length, "digit") +
+    " repeats for ever" + (e.start ? ", after " + plural(e.start, "leading digit") : "") + ")</span>";
+}
+
+/* the double nearest to p/q (round to nearest, ties to even), q > 0 */
+function nearestDouble(p, q){
+  if (p === ZERO) return 0;
+  const neg = p < ZERO, a = neg ? -p : p;
+  const k = bitsOf(q) - bitsOf(a) + 66;                    // the quotient below has 66 or 67 bits
+  const num = k >= 0 ? a << BigInt(k) : a, den = k >= 0 ? q : q << BigInt(-k);
+  let n = num / den;
+  if (num % den !== ZERO) n |= ONE;                        // sticky bit: the cut-off part was not zero
+  const h = Math.trunc(k / 2);
+  const x = Number(n) * Math.pow(2, -h) * Math.pow(2, -(k - h));
+  return neg ? -x : x;
+}
+/* a finite double is a fraction with a power of two below the bar; this returns it exactly, reduced */
+function doubleToRatio(x){
+  const v = new DataView(new ArrayBuffer(8)); v.setFloat64(0, x);
+  const bits = v.getBigUint64(0);
+  const e = Number((bits >> 52n) & 0x7FFn), f = bits & ((ONE << 52n) - ONE);
+  const m = e === 0 ? f : f | (ONE << 52n), ex = (e === 0 ? 1 : e) - 1075;
+  let p = (bits >> 63n) === ONE ? -m : m, q = ONE;
+  if (ex >= 0) p <<= BigInt(ex); else q <<= BigInt(-ex);
+  const g = gcd(p, q) || ONE;
+  return [p / g, q / g];
+}
+/* n/d > 0 to three significant digits, as mantissa and power of ten; integer arithmetic only */
+function sciParts(n, d){
+  const ge = e => e >= 0 ? n >= d * TEN ** BigInt(e) : n * TEN ** BigInt(-e) >= d;
+  let e = n.toString().length - d.toString().length;
+  while (!ge(e)) e--;
+  while (ge(e + 1)) e++;
+  const s = e - 2;
+  let m = s >= 0 ? (TWO * n + d * TEN ** BigInt(s)) / (TWO * d * TEN ** BigInt(s))
+                 : (TWO * n * TEN ** BigInt(-s) + d) / (TWO * d);
+  if (m >= 1000n){ m /= TEN; e++; }
+  return [m, e];
+}
+function sciHTML(n, d){
+  const [m, e] = sciParts(n, d), ms = m.toString();
+  return ms[0] + "." + ms.slice(1) + " × 10<sup>" + (e < 0 ? "−" + (-e) : e) + "</sup>";
+}
+function doubleHTML(p, q, x){
+  if (!Number.isFinite(x)) return "<span class='dim'>the computation leaves the range of a double</span>";
+  const [dp, dq] = doubleToRatio(x);
+  let dn = dp * q - p * dq; if (dn < ZERO) dn = -dn;
+  if (dn === ZERO) return esc(String(x)) + " <span class='dim'>(exactly the same value)</span>";
+  const off = "off by " + sciHTML(dn, dq * q), best = nearestDouble(p, q);
+  if (best === x)
+    return esc(String(x)) + " <span class='dim'>(" + off + "; no double is closer to the exact value)</span>";
+  return "<b>" + esc(String(x)) + "</b> <span class='dim'>(" + off + "; the double closest to the exact value is " +
+    esc(String(best)) + ", so accuracy was lost along the way)</span>";
+}
+const FLOAT_OP = {add:(a, b) => a + b, sub:(a, b) => a - b, mul:(a, b) => a * b, div:(a, b) => a / b};
+const WRITTEN_NOTE = "The decimal line is the long division of the two integers of the result, done after the computation is over. The double-precision line repeats the computation in binary floating point, each operand first rounded to the nearest double, and states exactly how far the outcome lies from the value above.";
+function writtenOutHTML(p, q, x){
+  const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span class='reg wrapok'>" + v + "</span></div>";
+  return "<div class='step'><div class='step-title'>The same value, written out</div><div class='step-rows'>" +
+    row("as a decimal", decimalHTML(p, q)) + row("in double precision", doubleHTML(p, q, x)) +
+    "</div><p class='step-note'>" + esc(WRITTEN_NOTE) + "</p></div>";
+}
+const tallyHTML = t =>
+  "<span class='chip mul'>MUL <b>" + t.MUL + "</b></span>" +
+  "<span class='chip add'>ADD <b>" + t.ADD + "</b></span>" +
+  "<span class='chip div'>DIV <b>" + t.DIV + "</b></span>" +
+  "<span class='chip div'>MOD <b>" + t.MOD + "</b></span>" +
+  "<span class='chip'>register products <b>" + t.regMul + "</b> × (7 MUL + 2 ADD)</span>" +
+  "<span class='chip'>floating-point operations in the steps above <b>0</b></span>" +
+  "<span class='chip'>counts in the unit-cost model, not running time</span>";
+
+/* ---------------- expressions ---------------- */
+const OP_SIGN = {add:"⊕", sub:"⊖", mul:"⊗", div:"⊘"};
+const OP_FORMULA = {add:"(7a)", sub:"(7b)", mul:"(7c)", div:"(7d)"};
+/* one operation of Algorithm 3 with its operation count; the same sequence as in the trace panel */
+function tracedOp(op, X, Y, t){
+  let num, den;
+  if (op === "add" || op === "sub"){
+    const t1 = cRegMul(X[0], Y[1], t), t2 = cRegMul(Y[0], X[1], t);
+    num = op === "add" ? cRegAdd(t1, t2, t) : cRegSub(t1, t2, t);
+    den = cRegMul(X[1], Y[1], t);
+  } else if (op === "mul"){
+    num = cRegMul(X[0], Y[0], t); den = cRegMul(X[1], Y[1], t);
+  } else {
+    if (value(Y[0]) === ZERO) throw new RangeError(ZERO_DIV);
+    num = cRegMul(X[0], Y[1], t); den = cRegMul(X[1], Y[0], t);       // the divisor turned over
+  }
+  const nv = cValue(num, t), dv = cValue(den, t);
+  let g = cGcd(nv, dv, t); if (dv < ZERO) g = -g;
+  t.DIV += 2;
+  return {raw:[num, den], R:[cCanon(nv / g, t), cCanon(dv / g, t)]};
+}
+
+const EXPR_HELP = "Write numbers joined by + − × ÷, with brackets where needed, for example (1/3 + 1/6) × 2.";
+const EXPR_OPS = {"+":"add", "⊕":"add", "-":"sub", "−":"sub", "–":"sub", "⊖":"sub",
+                  "*":"mul", "×":"mul", "·":"mul", "⊗":"mul", "/":"div", "÷":"div", ":":"div", "⊘":"div"};
+const MAX_STEPS = 12;
+/* Grammar: sum = product {(+|−) product}; product = unary {(×|÷) unary}; unary = [−] unary | number | ( sum ).
+   A fraction written without spaces, 3/4, is one number, except straight after a division sign,
+   so that 1 / 2/3 keeps its usual meaning (1 ÷ 2) ÷ 3. */
+function parseExpr(s){
+  const txt = String(s).trim();
+  if (!txt) throw new Error(EXPR_HELP);
+  if (txt.length > 200) throw new Error("Keep the expression under 200 characters.");
+  const toks = [];
+  for (let i = 0; i < txt.length; ){
+    const c = txt[i];
+    if (/\s/.test(c)){ i++; continue; }
+    const rest = txt.slice(i), last = toks[toks.length - 1];
+    const afterDiv = last && last.t === "op" && last.op === "div";
+    const m = rest.match(/^\d*[.,]\d+/) || (!afterDiv && rest.match(/^\d+\/\d+(?![.,\d])/)) || rest.match(/^\d+/);
+    if (m){ toks.push({t:"num", text:m[0]}); i += m[0].length; }
+    else if (c === "(" || c === ")"){ toks.push({t:c}); i++; }
+    else if (EXPR_OPS[c]){ toks.push({t:"op", op:EXPR_OPS[c]}); i++; }
+    else throw new Error("The character “" + c + "” is not understood. " + EXPR_HELP);
+  }
+  let pos = 0;
+  const isOp = (...ops) => pos < toks.length && toks[pos].t === "op" && ops.includes(toks[pos].op);
+  function primary(){
+    const k = toks[pos++];
+    if (!k) throw new Error("The expression stops where a value is expected.");
+    if (k.t === "num") return {num:k.text};
+    if (k.t === "("){
+      const e = sum();
+      if (pos >= toks.length || toks[pos].t !== ")") throw new Error("A closing bracket is missing.");
+      pos++; return e;
+    }
+    throw new Error(k.t === ")" ? "A bracket closes where a value is expected." : "Two operation signs stand next to each other.");
+  }
+  function unary(){
+    if (isOp("add")){ pos++; return unary(); }
+    if (isOp("sub")){
+      pos++;
+      const e = unary();
+      if (e.num !== undefined && e.num[0] !== "-") return {num:"-" + e.num};
+      return {op:"sub", L:{num:"0"}, R:e};                 // −(…) is 0 ⊖ (…)
+    }
+    return primary();
+  }
+  function product(){ let e = unary();   while (isOp("mul", "div")){ const op = toks[pos++].op; e = {op, L:e, R:unary()}; }   return e; }
+  function sum(){     let e = product(); while (isOp("add", "sub")){ const op = toks[pos++].op; e = {op, L:e, R:product()}; } return e; }
+  const tree = sum();
+  if (pos < toks.length)
+    throw new Error(toks[pos].t === ")" ? "A bracket closes that was never opened." : "An operation sign is missing between two values.");
+  return tree;
+}
+function evalExpr(text, mode){
+  const tree = parseExpr(text), t = tally(), steps = [], decs = [];
+  function walk(n){
+    if (n.num !== undefined){
+      const inp = parseInput(n.num, mode);
+      if (inp.dec && !decs.some(d => d.text === inp.text)) decs.push(inp);
+      const r = toRatio(inp.X);
+      return {X:inp.X, d:nearestDouble(r[0], r[1]), label:plainRatio(r)};
+    }
+    const L = walk(n.L), R = walk(n.R);
+    if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable.");
+    if (n.op === "div" && value(R.X[0]) === ZERO)
+      throw new Error("Division by zero in step " + (steps.length + 1) + ": the divisor has value zero.");
+    const o = tracedOp(n.op, L.X, R.X, t);
+    steps.push({op:n.op, L, R, raw:o.raw, res:o.R});
+    return {X:o.R, d:FLOAT_OP[n.op](L.d, R.d),
+            label:"<span class='dim'>step " + steps.length + ":</span> " + ratioHTML(o.R)};
+  }
+  const top = walk(tree);
+  return {steps, decs, t, X:top.X, d:top.d};
+}
+function runExpr(){
+  const err = document.getElementById("ex-err");
+  const box = document.getElementById("ex-out");
+  const tallyBox = document.getElementById("ex-tally");
+  err.textContent = "";
+  let r;
+  try{ r = evalExpr(document.getElementById("ex-in").value, document.getElementById("decmode").value); }
+  catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
+
+  const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span>" + v + "</span></div>";
+  const step = (title, rows, note) => "<div class='step'><div class='step-title'>" + esc(title) + "</div><div class='step-rows'>" +
+    rows.join("") + "</div>" + (note ? "<p class='step-note'>" + esc(note) + "</p>" : "") + "</div>";
+  const out = [];
+  if (r.decs.length)
+    out.push(step("Read the decimals as fractions of integers",
+      r.decs.map(d => row("decimal", "<span class='reg'>" + decimalRowHTML(d) + "</span>")),
+      "Each decimal is read once, before the arithmetic, by the rule of the section above. Every step below is exact for the fractions shown here."));
+  if (!r.steps.length)
+    out.push(step("The value as a register fraction", [row("value", fracHTML(r.X))], "There is no operation to carry out."));
+  r.steps.forEach((s, i) => out.push(step("Step " + (i + 1) + " of " + r.steps.length, [
+    row("operation", "<span class='reg wrapok'>" + s.L.label + " &nbsp;" + OP_SIGN[s.op] + "&nbsp; " + s.R.label + "</span>"),
+    row("raw, formula " + OP_FORMULA[s.op], fracHTML(s.raw)),
+    row("reduced", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
+  ])));
+  const [p, q] = toRatio(r.X);
+  box.innerHTML = out.join("") +
+    "<div class='result'><span class='lbl'>Exact value</span><span class='val'>" + ratioHTML(r.X) + "</span></div>" +
+    writtenOutHTML(p, q, r.d);
+  tallyBox.innerHTML = tallyHTML(r.t);
+}
+
 /* ---------------- hero tape ---------------- */
 function buildTape(){
   const t = tally();
@@ -560,7 +815,9 @@ function runEncoder(){
 }
 
 /* ---------------- trace panel ---------------- */
+let lastResult = null;
 function runTrace(){
+  lastResult = null;
   const err = document.getElementById("calc-err");
   const box = document.getElementById("trace");
   const tallyBox = document.getElementById("tally");
@@ -653,16 +910,19 @@ function runTrace(){
       (s.note ? "<p class='step-note'>" + esc(s.note) + "</p>" : "") +
     "</div>").join("") +
     "<div class='result'><span class='lbl'>Exact value</span><span class='val'>" +
-      ratioHTML([P, Q]) + "</span></div>";
+      ratioHTML([P, Q]) + "</span></div>" +
+    writtenOutHTML(value(P), value(Q),
+      FLOAT_OP[op](nearestDouble(...toRatio(X)), nearestDouble(...toRatio(Y))));
 
-  tallyBox.innerHTML =
-    "<span class='chip mul'>MUL <b>" + t.MUL + "</b></span>" +
-    "<span class='chip add'>ADD <b>" + t.ADD + "</b></span>" +
-    "<span class='chip div'>DIV <b>" + t.DIV + "</b></span>" +
-    "<span class='chip div'>MOD <b>" + t.MOD + "</b></span>" +
-    "<span class='chip'>register products <b>" + t.regMul + "</b> × (7 MUL + 2 ADD)</span>" +
-    "<span class='chip'>floating-point operations <b>0</b></span>" +
-    "<span class='chip'>counts in the unit-cost model, not running time</span>";
+  lastResult = [value(P), value(Q)];
+  tallyBox.innerHTML = tallyHTML(t);
+}
+/* the result becomes the first operand and the operation is run again */
+function chainResult(){
+  if (!lastResult) return;
+  const [p, q] = lastResult;
+  document.getElementById("fa").value = q === ONE ? p.toString() : p + "/" + q;
+  runTrace();
 }
 
 /* ---------------- representatives (Section 5.3) ---------------- */
@@ -797,7 +1057,8 @@ const CHECKS = [
   {id:"tab3",  what:"Closed forms of Table 3 for canonical operands with |a|, |c| ≤ 20", n:0},
   {id:"diff",  what:"Differential test against an independent BigInt rational: Algorithm 3, lazy (7a)–(7d), equality, re-encoded operands; zero numerators included, and a quotient multiplied back by its divisor", n:0},
   {id:"dom",   what:"Domain: denominators (3k, −2k) with value zero are rejected; representatives of zero behave as zero; division by a value of zero is rejected", n:0},
-  {id:"dec",   what:"Decimal input: p/q with q ≤ 31, rounded and truncated to 4, 6 and 9 digits, is read back as p/q; read exactly, the same digits give n/10^d", n:0}
+  {id:"dec",   what:"Decimal input: p/q with q ≤ 31, rounded and truncated to 4, 6 and 9 digits, is read back as p/q; read exactly, the same digits give n/10^d", n:0},
+  {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q; the double nearest to p/q and its exact value as a fraction", n:0}
 ];
 function renderChecks(){
   document.getElementById("checks").innerHTML = CHECKS.map(c =>
@@ -982,6 +1243,77 @@ function runChecks(){
     finish(5, n, ok);
   }
 
+  /* 7. expressions, decimal expansions, doubles */
+  {
+    let n = 0, ok = true;
+    const rnd = lcg(20261221), pick = m => Number(rnd() >> 33n) % m;
+    const REF = {add:refAdd, sub:refSub, mul:refMul, div:refDiv}, SIGN = {add:"+", sub:"−", mul:"×", div:"÷"};
+    const OPN = ["add", "sub", "mul", "div"];
+    const refuses = txt => { try{ evalExpr(txt, "nearest"); }catch(e){ return true; } return false; };
+    /* a random tree with its reference value (null where a division by zero occurs) and its text */
+    function gen(depth){
+      if (depth === 0 || pick(4) === 0){
+        const p = BigInt(pick(41) - 20), q = BigInt(pick(12) + 1);
+        const txt = q === ONE ? p.toString() : "(" + p + "/" + q + ")";       // bracketed: a fraction after ÷ is not one number
+        return {ref:refNorm(p, q), txt, ops:0};
+      }
+      const op = OPN[pick(4)], L = gen(depth - 1), R = gen(depth - 1);
+      const bad = L.ref === null || R.ref === null || (op === "div" && R.ref[0] === ZERO);
+      return {ref:bad ? null : REF[op](L.ref, R.ref), txt:"(" + L.txt + " " + SIGN[op] + " " + R.txt + ")", ops:L.ops + R.ops + 1};
+    }
+    for (let i = 0; i < 1500; i++){
+      const g = gen(3);
+      if (g.ops > MAX_STEPS) continue;
+      if (g.ref === null){ if (!refuses(g.txt)) ok = false; n++; continue; }
+      const r = evalExpr(g.txt, "exact"), got = toRatio(r.X);
+      if (got[0] !== g.ref[0] || got[1] !== g.ref[1] || r.steps.length !== g.ops) ok = false;
+      n += 2;
+    }
+    /* precedence, signs, fractions next to a division sign, decimals */
+    for (const [txt, p, q] of [["1 + 2 × 3", 7n, 1n], ["(1 + 2) × 3", 9n, 1n], ["1 / 2/3", 1n, 6n], ["2/3 / 4", 1n, 6n],
+        ["8 − 3 − 2", 3n, 1n], ["-(1/2) + 1", 1n, 2n], ["- (1/2 + 1/3)", -5n, 6n], ["2 × -3", -6n, 1n], ["12 ÷ 4 ÷ 3", 1n, 1n],
+        ["0.1 + 0.2 − 0.3", 0n, 1n], ["0,5*4", 2n, 1n], ["1/3+1/3+1/3", 1n, 1n], ["((7))", 7n, 1n], ["3 : 4 ⊗ 4", 3n, 1n]]){
+      const got = toRatio(evalExpr(txt, "nearest").X);
+      if (got[0] !== p || got[1] !== q) ok = false;
+      n++;
+    }
+    for (const bad of ["", "1 +", "(1 + 2", "1 + 2)", "1 2", "1 ++ × 2", "a", "1/0", "1 ÷ (2 − 2)", "()", "1."]){
+      if (!refuses(bad)) ok = false;
+      n++;
+    }
+    /* decimal expansion: whole part + leading digits + repeating block is p/q again */
+    for (let qi = 1; qi <= 120; qi++) for (let pi = -qi - 3; pi <= 2 * qi; pi += 1 + (qi > 40 ? 3 : 0)){
+      const p = BigInt(pi), q = BigInt(qi), e = decimalExpansion(p, q);
+      const s = e.start < 0 ? e.digits.length : e.start, L = e.digits.length - s;
+      const pre = BigInt(e.digits.slice(0, s) || "0"), per = BigInt(e.digits.slice(s) || "0");
+      const scale = TEN ** BigInt(s), nines = L ? TEN ** BigInt(L) - ONE : ONE;
+      let back = refAdd([e.ip, ONE], refAdd(refNorm(pre, scale), refNorm(per, scale * nines)));
+      if (e.neg) back = [-back[0], back[1]];
+      const want = refNorm(p, q);
+      if (!e.done || back[0] !== want[0] || back[1] !== want[1]) ok = false;
+      n++;
+    }
+    /* doubles: nearestDouble agrees with the machine division; a double is recovered exactly from its fraction */
+    for (let i = 0; i < 4000; i++){
+      const p = (rnd() >> 12n) - (1n << 51n), q = (rnd() >> 12n) + ONE;
+      const x = Number(p) / Number(q);
+      if (nearestDouble(p, q) !== x) ok = false;
+      const [dp, dq] = doubleToRatio(x);
+      if (nearestDouble(dp, dq) !== x || (dq & (dq - ONE)) !== ZERO) ok = false;
+      n += 2;
+    }
+    {
+      const big = (rnd() << 200n) | 12345n, x = nearestDouble(big * 3n + ONE, big);       // just above 3
+      if (x !== 3) ok = false;
+      const [m1, e1] = sciParts(1n, 18014398509481984n), [m2, e2] = sciParts(999999n, 1000n), [m3, e3] = sciParts(5n, 1n);
+      if (m1 !== 555n || e1 !== -17 || m2 !== 100n || e2 !== 3 || m3 !== 500n || e3 !== 0) ok = false;
+      const [hp, hq] = doubleToRatio(0.1);
+      if (hp !== 3602879701896397n || hq !== 36028797018963968n) ok = false;
+      n += 5;
+    }
+    finish(6, n, ok);
+  }
+
   document.getElementById("checks-total").textContent = anyFailed
     ? "A check failed in this browser — please report it as an issue on GitHub."
     : total.toLocaleString("en-US") + " checks passed in this browser, with no discrepancies. The paper reports 7,082,503 checks from the full Python suite.";
@@ -991,6 +1323,7 @@ function runChecks(){
 buildTape();
 runEncoder();
 runTrace();
+runExpr();
 runPair();
 drawSquares(5);
 renderChecks();
@@ -1001,7 +1334,10 @@ document.getElementById("calc-go").addEventListener("click", runTrace);
 ["fa","fb"].forEach(id => document.getElementById(id)
   .addEventListener("keydown", e => { if (e.key === "Enter") runTrace(); }));
 document.getElementById("op").addEventListener("change", runTrace);
-document.getElementById("decmode").addEventListener("change", runTrace);
+document.getElementById("decmode").addEventListener("change", () => { runTrace(); runExpr(); });
+document.getElementById("calc-chain").addEventListener("click", chainResult);
+document.getElementById("ex-go").addEventListener("click", runExpr);
+document.getElementById("ex-in").addEventListener("keydown", e => { if (e.key === "Enter") runExpr(); });
 
 document.getElementById("pair-go").addEventListener("click", runPair);
 ["pa","pb"].forEach(id => document.getElementById(id)
