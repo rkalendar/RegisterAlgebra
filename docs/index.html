@@ -334,7 +334,7 @@
 <section>
   <div class="sec-head"><h2>Solve a linear system, invert a matrix</h2><span class="ref">beyond the paper: elimination by algorithm 3</span></div>
   <p class="sec-lede">Gaussian elimination is the four operations repeated, so Algorithm 3 solves a system of linear equations exactly. Write one equation per line: the coefficients, then the right-hand side, separated by spaces; a bar before the right-hand side is optional. An entry may be an integer, a fraction or a decimal, and there may be up to eight unknowns. Lines without a right-hand side, n lines of n numbers, are read as a square matrix: the page then gives its determinant and its inverse.</p>
-  <p class="sec-lede">The same elimination, with the same pivots, is repeated in double precision. On a well-behaved system the two agree to the last digit or nearly so. On the Hilbert matrix, whose entries are 1/(i + j − 1), floating point loses digits with every unknown added, and the exact answer loses none. A system without a unique solution is recognised with certainty, because a pivot has the value zero exactly or not at all. The page then says which of the two cases it is: no solution at all, or infinitely many, with the general solution written out in free parameters. For a singular matrix it gives the rank and the null space. The determinant is the product of the pivots, and the inverse is what the same elimination leaves of the identity matrix written beside the matrix; the inverse of a Hilbert matrix consists of whole numbers, which floating point only approaches.</p>
+  <p class="sec-lede">The same elimination, with the same pivots, is repeated in double precision. On a well-behaved system the two agree to the last digit or nearly so. On the Hilbert matrix, whose entries are 1/(i + j − 1), floating point loses digits with every unknown added, and the exact answer loses none. A system without a unique solution is recognised with certainty, because a pivot has the value zero exactly or not at all. The page then says which of the two cases it is: no solution at all, or infinitely many, with the general solution written out in free parameters. For a singular matrix it gives the rank and the null space. With a bar before the right-hand side in every line there may be more or fewer equations than unknowns, and a rectangle of numbers without bars, other than n lines of n + 1 numbers, is read as a matrix that need not be square. The determinant is the product of the pivots, and the inverse is what the same elimination leaves of the identity matrix written beside the matrix; the inverse of a Hilbert matrix consists of whole numbers, which floating point only approaches.</p>
 
   <div class="controls">
     <div class="field">
@@ -345,9 +345,12 @@
         <option value="h8">Hilbert matrix, 8 × 8</option>
         <option value="sing">A singular system: infinitely many solutions</option>
         <option value="none">A singular system: no solution</option>
+        <option value="under">Two equations, three unknowns</option>
+        <option value="over">Three equations, two unknowns</option>
         <option value="inv3">A matrix, 3 × 3: determinant and inverse</option>
         <option value="mh5">Hilbert matrix, 5 × 5: determinant and inverse</option>
         <option value="rank1">A matrix of rank 1: its null space</option>
+        <option value="wide">A matrix 2 × 4: rank and null space</option>
       </select>
     </div>
     <button id="lin-go" type="button">Compute</button>
@@ -365,7 +368,7 @@
   <div class="sec-head"><h2>A polynomial</h2><span class="ref">beyond the paper: Horner’s scheme by algorithm 3</span></div>
   <p class="sec-lede">A polynomial with rational coefficients is evaluated at a rational point by Horner’s scheme: one multiplication and one addition of Algorithm 3 for each coefficient, and the value is exact. Write the coefficients from the highest power down, separated by spaces, so that 2 -3 -11 6 stands for 2x³ − 3x² − 11x + 6; the degree may be up to twelve. The same scheme is repeated in double precision. Near a root the terms cancel and floating point is left with few correct digits or none: try the polynomial with the roots 1 to 12 at a point just beside the root 12, where double precision gets even the sign wrong.</p>
   <p class="sec-lede">The page also finds every rational root. With whole coefficients a root p/q in lowest terms has p dividing the constant term and q dividing the leading coefficient, so there are finitely many candidates, and each is tried by the same scheme. A candidate is a root exactly when the value is zero; in floating point that test would need a tolerance.</p>
-  <p class="sec-lede">Polynomials can also be added, multiplied and divided with a remainder, coefficient by coefficient with Algorithm 3. The page takes the derivative of p and the greatest common divisor of p and its derivative by Euclid’s algorithm: that divisor holds every repeated factor of p, including those that have no rational root. Give a second polynomial q to see the sum, the difference, the product, the quotient and remainder of p by q, and their greatest common divisor.</p>
+  <p class="sec-lede">Polynomials can also be added, multiplied and divided with a remainder, coefficient by coefficient with Algorithm 3. The page takes the derivative of p and the greatest common divisor of p and its derivative by Euclid’s algorithm: that divisor holds every repeated factor of p, including those that have no rational root. The number of real roots is counted by Sturm’s theorem, from the signs of exact values, and each real root is enclosed in an interval with rational ends: a rational root is given exactly and any other to seven decimals. Give a second polynomial q to see the sum, the difference, the product, the quotient and remainder of p by q, and their greatest common divisor.</p>
 
   <div class="controls">
     <div class="field">
@@ -377,6 +380,7 @@
         <option value="frac">Fractions as coefficients</option>
         <option value="two">Two polynomials: quotient, remainder, common divisor</option>
         <option value="sqf">Repeated factors without rational roots</option>
+        <option value="real">Real roots that are not rational</option>
       </select>
     </div>
     <div class="field wide">
@@ -1576,25 +1580,36 @@ const LIN_EXAMPLES = {
   sing:"1 2 3 | 6\n4 5 6 | 15\n7 8 9 | 24",
   none:"1 2 3 | 6\n4 5 6 | 15\n7 8 9 | 25",
   rank1:"1 2 3\n2 4 6\n-1 -2 -3",
+  under:"1 2 3 | 6\n4 5 6 | 15",
+  over:"1 1 | 3\n1 -1 | 1\n2 1 | 5",
+  wide:"1 2 3 4\n1 0 1 0",
   inv3:"2 1 1\n1 3 2\n1 0 0",
   mh5:hilbertMatrix(5)
 };
 const MAX_UNKNOWNS = 8;
-/* n lines of n + 1 numbers are a system; n lines of n numbers are a square matrix */
+/* With a bar in every line the lines are equations: the coefficients, the bar, the right-hand side; there may be
+   more or fewer equations than unknowns. Without bars, n lines of n + 1 numbers are still read as a system, and
+   any other rectangle of numbers as a matrix. */
 function parseSystem(text, mode){
   const src = String(text);
   if (src.length > 3000) throw new Error("Keep the system under 3,000 characters.");
-  const lines = src.split(/[\n;]/).map(l => l.replace(/\|/g, " ").trim()).filter(l => l);
-  if (!lines.length) throw new Error("Write one equation per line: the coefficients, then the right-hand side.");
-  if (lines.length > MAX_UNKNOWNS) throw new Error("Keep it to " + MAX_UNKNOWNS + " lines.");
-  const n = lines.length, decs = [];
+  const raw = src.split(/[\n;]/).map(l => l.trim()).filter(l => l);
+  if (!raw.length) throw new Error("Write one equation per line: the coefficients, then the right-hand side.");
+  if (raw.length > MAX_UNKNOWNS) throw new Error("Keep it to " + MAX_UNKNOWNS + " lines.");
+  const bars = raw.filter(l => l.includes("|")).length;
+  if (bars && bars < raw.length) throw new Error("Put the bar before the right-hand side in every line, or in none.");
+  const n = raw.length, decs = [];
   let width = 0;
-  const A = lines.map((l, i) => {
-    const cells = l.split(/\s+/);
-    if (i === 0 && (cells.length === n || cells.length === n + 1)) width = cells.length;
+  const A = raw.map((l, i) => {
+    if (bars){
+      const parts = l.split("|");
+      if (parts.length !== 2 || parts[1].trim().split(/\s+/).filter(c => c).length !== 1 || !parts[0].trim())
+        throw new Error("Line " + (i + 1) + ": a bar is followed by one number, the right-hand side, and has the coefficients before it.");
+    }
+    const cells = l.replace(/\|/g, " ").trim().split(/\s+/);
+    if (i === 0) width = cells.length;
     if (cells.length !== width)
-      throw new Error("Line " + (i + 1) + " has " + cells.length + (cells.length === 1 ? " number" : " numbers") + "; with " + n + (n === 1 ? " line" : " lines") +
-        " each line needs " + (width ? width : (n + 1) + " (the coefficients and the right-hand side of a system) or " + n + " (a square matrix)") + ".");
+      throw new Error("Line " + (i + 1) + " has " + times(cells.length, "number") + " and line 1 has " + width + "; every line needs the same count.");
     return cells.map(c => {
       let inp;
       try{ inp = parseInput(c, mode); }
@@ -1603,23 +1618,28 @@ function parseSystem(text, mode){
       return inp.X;
     });
   });
-  return {A, decs, kind:width === n ? "matrix" : "system"};
+  const kind = bars || width === n + 1 ? "system" : "matrix", nc = kind === "system" ? width - 1 : width;
+  if (nc < 1) throw new Error("A line needs at least one coefficient before the right-hand side.");
+  if (nc > MAX_UNKNOWNS) throw new Error("Keep it to " + MAX_UNKNOWNS + (kind === "system" ? " unknowns." : " columns."));
+  return {A, decs, kind, nc, square:nc === n};
 }
 /* Gauss-Jordan elimination, every operation by Algorithm 3 and repeated in doubles with the same pivots.
-   A has n rows and at least n columns; the columns after the first n are carried along, so one right-hand side
-   gives the solution and the identity matrix gives the inverse. A pivot is the first entry of the column whose
-   value is not zero: with exact arithmetic no larger one is needed. The determinant is the product of the pivots,
-   with its sign changed once for every exchange of rows. */
-function solveSystem(A, hasRhs){
+   A has n rows; its first nc columns are the coefficients and the columns after them are carried along, so one
+   right-hand side gives the solution and the identity matrix gives the inverse. A pivot is the first entry of
+   the column whose value is not zero: with exact arithmetic no larger one is needed. A column without a pivot
+   is passed over. The determinant of a square matrix is the product of the pivots, with its sign changed once
+   for every exchange of rows. */
+function solveSystem(A, hasRhs, nc){
   const n = A.length, W = A[0].length, t = tally();
-  if (hasRhs === undefined) hasRhs = W === n + 1;
+  if (nc === undefined) nc = n;
+  if (hasRhs === undefined) hasRhs = W === nc + 1;
   let maxBits = 0;
   const cell = (X, d) => { const b = fracBits(X); if (b > maxBits) maxBits = b; return {X, d}; };
   const M = A.map(row => row.map(X => { const r = toRatio(X); return cell(reduceFraction(X[0], X[1]), nearestDouble(r[0], r[1])); }));
   const op = (o, a, b) => cell(tracedOp(o, a.X, b.X, t).R, FLOAT_OP[o](a.d, b.d));
   const pivots = [], snaps = [], free = [];
   let det = {X:fromRatio(ONE, ONE), d:1}, odd = false, rk = 0;
-  for (let k = 0; k < n; k++){
+  for (let k = 0; k < nc; k++){
     let pr = -1;
     for (let i = rk; i < n; i++) if (value(M[i][k].X[0]) !== ZERO){ pr = i; break; }
     if (pr < 0){ free.push(k); continue; }                 // no pivot: the column belongs to a free unknown
@@ -1634,30 +1654,30 @@ function solveSystem(A, hasRhs){
       if (value(f.X[0]) === ZERO) continue;                 // zero exactly: nothing to eliminate in this row
       for (let j = k; j < W; j++) M[i][j] = j === k ? {X:fromRatio(ZERO, ONE), d:0} : op("sub", M[i][j], op("mul", f, M[rk][j]));
     }
-    if (n <= 4) snaps.push(M.map(r => r.map(c => c.X)));
+    if (n <= 4 && W <= 8) snaps.push(M.map(r => r.map(c => c.X)));
     rk++;
   }
-  if (free.length){
+  if (n !== nc || free.length){
     /* The reduced matrix gives the null space at once: one vector for each free column f, with 1 in place f
        and, in the place of each pivot column, the entry of column f in that pivot's row with its sign changed. */
     const X = M.map(r => r.map(c => c.X)), zero = fromRatio(ZERO, ONE), one = fromRatio(ONE, ONE);
     const kernel = free.map(f => {
-      const v = Array.from({length:n}, () => zero);
+      const v = Array.from({length:nc}, () => zero);
       v[f] = one;
       for (const p of pivots) if (p.col < f && value(X[p.row][f][0]) !== ZERO) v[p.col] = tracedOp("sub", zero, X[p.row][f], t).R;
       return v;
     });
-    const out = {n, W, t, singular:true, col:free[0], rank:rk, free, pivots, snaps, maxBits, det:{X:zero, d:0}, M:X, kernel};
+    const out = {n, nc, W, t, singular:true, col:free.length ? free[0] : -1, rank:rk, free, pivots, snaps, maxBits, det:{X:zero, d:0}, M:X, kernel};
     if (hasRhs){
       out.badRow = -1;
-      for (let i = rk; i < n; i++) if (value(X[i][n][0]) !== ZERO){ out.badRow = i; break; }
+      for (let i = rk; i < n; i++) if (value(X[i][nc][0]) !== ZERO){ out.badRow = i; break; }
       out.consistent = out.badRow < 0;
-      if (out.consistent){ out.x0 = Array.from({length:n}, () => zero); for (const p of pivots) out.x0[p.col] = X[p.row][n]; }
+      if (out.consistent){ out.x0 = Array.from({length:nc}, () => zero); for (const p of pivots) out.x0[p.col] = X[p.row][nc]; }
     }
     return out;
   }
   if (odd) det = {X:tracedOp("sub", fromRatio(ZERO, ONE), det.X, t).R, d:-det.d};
-  return {n, W, t, singular:false, rank:n, free, pivots, snaps, maxBits, det, x:M.map(r => r[n]), right:M.map(r => r.slice(n))};
+  return {n, nc, W, t, singular:false, rank:n, free, pivots, snaps, maxBits, det, x:M.map(r => r[n]), right:M.map(r => r.slice(n))};
 }
 /* bar: the index of the column that follows the bar; −1 for none */
 const matrixHTML = (M, bar) => "<div class='matwrap'><table class='mat'>" + M.map(r => "<tr>" +
@@ -1683,12 +1703,12 @@ function runLinear(){
     sys = parseSystem(document.getElementById("lin-in").value, document.getElementById("decmode").value);
     isMatrix = sys.kind === "matrix";
     const n = sys.A.length;
-    r = solveSystem(isMatrix ? sys.A.map((row, i) => row.concat(Array.from({length:n}, (_, j) => fromRatio(i === j ? ONE : ZERO, ONE)))) : sys.A, !isMatrix);
+    r = solveSystem(isMatrix && sys.square ? sys.A.map((row, i) => row.concat(Array.from({length:n}, (_, j) => fromRatio(i === j ? ONE : ZERO, ONE)))) : sys.A, !isMatrix, sys.nc);
   }catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
   const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span>" + v + "</span></div>";
   const step = (title, rows, note, mark) => "<div class='step" + (mark ? " is-mark" : "") + "'><div class='step-title'>" + esc(title) + "</div><div class='step-rows'>" +
     rows.join("") + "</div>" + (note ? "<p class='step-note'>" + esc(note) + "</p>" : "") + "</div>";
-  const out = [], n = r.n;
+  const out = [], n = r.n, nc = r.nc;
   const withDouble = c => { const [p, q] = toRatio(c.X);
     return fracHTML(c.X) + " <span class='reg wrapok'>&nbsp;= " + ratioHTML(c.X) + "</span>" +
       "<div class='reg wrapok dim' style='margin-top:.3rem'>double: " + doubleHTML(p, q, c.d) + "</div>"; };
@@ -1697,14 +1717,14 @@ function runLinear(){
       sys.decs.map(d => row("decimal", "<span class='reg wrapok'>" + decimalRowHTML(d) + "</span>")),
       "Each decimal is read once, before the elimination, by the rule of the section above."));
   out.push(isMatrix
-    ? step("The matrix", [row(n + " × " + n, matrixHTML(sys.A, -1))],
-        "Each entry is kept as a register fraction. The identity matrix is written beside it; the elimination that turns the left half into the identity leaves the inverse in the right half.")
-    : step("The system", [row(n + " × " + n + ", with its right-hand side", matrixHTML(sys.A))],
+    ? step("The matrix", [row(n + " × " + nc, matrixHTML(sys.A, -1))],
+        "Each entry is kept as a register fraction." + (n === nc ? " The identity matrix is written beside it; the elimination that turns the left half into the identity leaves the inverse in the right half." : ""))
+    : step("The system", [row(times(n, "equation") + ", " + times(nc, "unknown"), matrixHTML(sys.A))],
         "Each entry is kept as a register fraction. The bar separates the right-hand side."));
   r.pivots.forEach((p, i) => {
     const rows = [row("pivot", "<span class='reg wrapok'>" + ratioHTML(p.X) + " <span class='dim'>in row " + (p.from + 1) +
       (p.from !== p.row ? ", exchanged with row " + (p.row + 1) : "") + "</span></span>")];
-    if (r.snaps[i]) rows.push(row("after the step", matrixHTML(r.snaps[i], n)));
+    if (r.snaps[i]) rows.push(row("after the step", matrixHTML(r.snaps[i], nc)));
     if (n <= 4 || i === 0)
       out.push(step("Column " + (p.col + 1), rows, i === 0
         ? (n <= 4 ? "The pivot row is divided by the pivot, then a multiple of it is taken from every other row. Each of these is one operation of Algorithm 3."
@@ -1713,25 +1733,36 @@ function runLinear(){
   });
   if (r.singular){
     const vec = v => "<span class='reg wrapok'>(" + v.map(X => esc(fullRatio(toRatio(X)))).join(", ") + ")</span>";
-    const cols = r.free.map(c => c + 1), k = r.free.length;
-    out.push(step(k === 1 ? "Column " + cols[0] : "Columns " + cols.slice(0, -1).join(", ") + " and " + cols[k - 1],
-      [row("pivot", "<span class='dim'>every entry left in " + (k === 1 ? "this column" : "each of these columns") + " has the value zero</span>"),
-       row("the matrix at the end", matrixHTML(r.M, n))],
-      "The value of a register fraction is zero exactly when its numerator pair has the value zero, so this is certain and no tolerance is involved. A column without a pivot is passed over and the elimination goes on with the next one.", true));
+    const cols = r.free.map(c => c + 1), k = r.free.length, square = n === nc;
+    if (k)
+      out.push(step(k === 1 ? "Column " + cols[0] : "Columns " + cols.slice(0, -1).join(", ") + " and " + cols[k - 1],
+        [row("pivot", "<span class='dim'>every entry left in " + (k === 1 ? "this column" : "each of these columns") + " has the value zero</span>"),
+         row("the matrix at the end", matrixHTML(r.M, nc))],
+        "The value of a register fraction is zero exactly when its numerator pair has the value zero, so this is certain and no tolerance is involved. A column without a pivot is passed over and the elimination goes on with the next one.", true));
+    else out.push(step("The matrix at the end", [row(n + " × " + nc + (isMatrix ? "" : ", with its right-hand side"), matrixHTML(r.M, nc))], "Every column has a pivot."));
     out.push(step("Rank and null space",
-      [row("rank", "<span class='reg wrapok'>" + r.rank + " <span class='dim'>of " + n + ": the number of pivots</span></span>")]
-        .concat(r.kernel.map((v, i) => row("v" + (i + 1), vec(v)))),
+      [row("rank", "<span class='reg wrapok'>" + r.rank + " <span class='dim'>pivots, for " + times(n, "row") + " and " + times(nc, "column") + "</span></span>")]
+        .concat(k ? r.kernel.map((v, i) => row("v" + (i + 1), vec(v))) : [row("null space", "<span class='reg wrapok dim'>the zero vector alone</span>")]),
+      !k ? "Every column has a pivot, so the matrix sends no vector but zero to zero." :
       "The matrix sends " + (k === 1 ? "this vector" : "each of these " + k + " vectors") + " to zero, and every vector it sends to zero is " +
       (k === 1 ? "a multiple of it" : "a combination of them") + ". Each is read off the reduced matrix: 1 in the place of a column without a pivot, and in the places of the pivots the entries of that column with their signs changed.", true));
     let head, tail;
     if (isMatrix){
-      head = "<div class='result'><span class='lbl'>Determinant</span><span class='val'>0: no inverse; the rank is " + r.rank + "</span></div>";
-      tail = "In floating point a column without a pivot would usually hold a tiny non-zero number, and the elimination would go on to an inverse that means nothing.";
+      head = square ? "<div class='result'><span class='lbl'>Determinant</span><span class='val'>0: no inverse; the rank is " + r.rank + "</span></div>"
+                    : "<div class='result'><span class='lbl'>Rank</span><span class='val'>" + r.rank + ", for a matrix " + n + " × " + nc + "</span></div>";
+      tail = square ? "In floating point a column without a pivot would usually hold a tiny non-zero number, and the elimination would go on to an inverse that means nothing."
+                    : "A matrix that is not square has no determinant and no inverse. In floating point the rank depends on which small numbers are taken for zero; here a pivot is zero exactly or not at all.";
     } else if (!r.consistent){
-      out.push(step("No solution", [row("row " + (r.badRow + 1) + " now reads", "<span class='reg wrapok'>0 = " + esc(fullRatio(toRatio(r.M[r.badRow][n]))) + "</span>")],
+      out.push(step("No solution", [row("row " + (r.badRow + 1) + " now reads", "<span class='reg wrapok'>0 = " + esc(fullRatio(toRatio(r.M[r.badRow][nc]))) + "</span>")],
         "Every coefficient in this row has become zero and its right-hand side has not, so no values of the unknowns satisfy the system.", true));
       head = "<div class='result'><span class='lbl'>No solution</span><span class='val'>the equations contradict one another</span></div>";
       tail = "In floating point the right-hand side of such a row is usually a tiny number, and whether it counts as zero is a matter of tolerance.";
+    } else if (!k){
+      out.push(step("Solution", r.x0.map((p, j) => row("x" + (j + 1), fracHTML(p) + " <span class='reg wrapok'>&nbsp;= " + ratioHTML(p) + "</span>")),
+        "There are more equations than unknowns, and they agree: what is left of the other " + times(n - r.rank, "row") + " is 0 = 0 exactly.", true));
+      const short = r.x0.map(p => fullRatio(toRatio(p))).join(", ");
+      head = "<div class='result'><span class='lbl'>Exact solution</span><span class='val'>" + (short.length <= 44 ? "(" + esc(short) + ")" : nc + " unknowns, listed above") + "</span></div>";
+      tail = "In floating point the rows that vanish here would usually keep tiny non-zero numbers, and the system would look contradictory.";
     } else {
       const par = i => k === 1 ? "t" : "t<sub>" + (i + 1) + "</sub>";
       const rowsX = r.x0.map((p, j) => {
@@ -1751,7 +1782,8 @@ function runLinear(){
         "The unknowns of the columns without a pivot are free: " + (k === 1 ? "t may be any number" : "the " + k + " parameters may be any numbers") +
         ". With " + (k === 1 ? "t" : "all of them") + " zero this is one solution of the system; the rest of it is the null space above.", true));
       head = "<div class='result'><span class='lbl'>Infinitely many solutions</span><span class='val'>" + times(k, "free parameter") + "</span></div>";
-      tail = "In floating point the rows that vanish here would usually keep tiny non-zero numbers, and the elimination would go on to a single solution that means nothing.";
+      tail = square ? "In floating point the rows that vanish here would usually keep tiny non-zero numbers, and the elimination would go on to a single solution that means nothing."
+                    : "With fewer independent equations than unknowns some unknowns stay free; which ones is decided by the pivots, exactly.";
     }
     box.innerHTML = out.join("") + head + "<p class='step-note' style='padding:0 1.1rem 1rem'>" + tail + "</p>";
     tallyBox.innerHTML = tallyHTML(r.t);
@@ -1796,7 +1828,8 @@ const POLY_EXAMPLES = {
   rep:{c:"4 -4 5 -4 1", x:"2"},
   frac:{c:"1/2 -5/12 1/12", x:"0.1(6)"},
   two:{c:"1 0 -5 0 4", x:"1/2", b:"2 -3 -2"},
-  sqf:{c:"1 0 -4 0 4", x:"3/2"}
+  sqf:{c:"1 0 -4 0 4", x:"3/2"},
+  real:{c:"1 -1 -5 5 6 -6", x:"7/5"}
 };
 function parsePoly(text, mode){
   const cells = String(text).trim().split(/[\s;]+/).filter(c => c), decs = [];
@@ -1950,10 +1983,73 @@ function polyGcdX(a, b, t){
   if (!polyIsZero(a) && fullRatio(toRatio(a[0])) !== "1") a = a.map((c, i) => i === 0 ? fromRatio(ONE, ONE) : tracedOp("div", c, a[0], t).R);
   return {g:a, steps};
 }
+/* ---- real roots by Sturm's theorem ----
+   s is p with its repeated factors divided out. The sequence s, s′, and then each time the remainder of the two
+   before with its sign changed, ends in a constant. The number of changes of sign along the sequence at a, less
+   the number at b, is the number of real roots between a and b. Every sign is the sign of an exact value.
+   known: rational roots already found, as ratios. Each root comes back as {exact:[p, q]} or {lo, hi}. */
+const STURM_WIDTH = 10000000n;                    // an interval is halved until it is shorter than 1/10^7
+function realRoots(c, t, known){
+  const zero = fromRatio(ZERO, ONE);
+  const g = polyGcdX(c, polyDerivX(c, t), t).g, s = g.length > 1 ? polyDivX(c, g, t).quo : c;
+  const chain = [s, polyDerivX(s, t)];
+  while (chain[chain.length - 1].length > 1){
+    const r = polyDivX(chain[chain.length - 2], chain[chain.length - 1], t).rem;
+    chain.push(r.map(X => value(X[0]) === ZERO ? X : tracedOp("sub", zero, X, t).R));
+  }
+  const sgn = X => { const v = value(X[0]); return v > ZERO ? 1 : v < ZERO ? -1 : 0; };
+  const changes = signs => { let n = 0, last = 0; for (const v of signs){ if (v === 0) continue; if (last && v !== last) n++; last = v; } return n; };
+  const at = (p, x) => { const rows = hornerX(p, fromRatio(x[0], x[1]), t); return sgn(rows[rows.length - 1]); };
+  const V = x => changes(chain.map(p => at(p, x)));
+  const Vinf = dir => changes(chain.map(p => sgn(p[0]) * (dir < 0 && (p.length - 1) % 2 ? -1 : 1)));
+  const total = Vinf(-1) - Vinf(1);
+  /* every root lies inside (−B, B): B is twice the largest of the roots |a_i / a_0|^(1/i), rounded up to a power of two */
+  const R = s.map(toRatio);
+  let B = ONE;
+  R.forEach(([p, q], i) => {
+    if (i === 0 || p === ZERO) return;
+    const num = absBig(p) * R[0][1], den = q * absBig(R[0][0]);
+    while (B ** BigInt(i) * den < num) B *= TWO;
+  });
+  B *= TWO;
+  const norm = (p, q) => { const d = gcd(p, q); return [p / d, q / d]; };
+  const between = (a, b, fn, fd) => norm(a[0] * b[1] * (fd - fn) + b[0] * a[1] * fn, a[1] * b[1] * fd);   // a + (b − a) × fn/fd
+  const less = (a, b) => a[0] * b[1] < b[0] * a[1];
+  const cells = [];
+  (function isolate(lo, hi, vlo, vhi){
+    if (vlo - vhi === 0) return;
+    if (vlo - vhi === 1){ cells.push({lo, hi}); return; }
+    let m = null;
+    for (const [fn, fd] of [[1n, 2n], [1n, 3n], [2n, 5n], [3n, 7n], [4n, 9n], [5n, 11n], [6n, 13n], [7n, 15n], [8n, 17n], [9n, 19n], [10n, 21n], [11n, 23n], [12n, 25n]]){
+      const x = between(lo, hi, fn, fd);
+      if (at(s, x) !== 0){ m = x; break; }              // a point of division must not be a root itself
+    }
+    const vm = V(m);
+    isolate(lo, m, vlo, vm); isolate(m, hi, vm, vhi);
+  })([-B, ONE], [B, ONE], V([-B, ONE]), V([B, ONE]));
+  const roots = cells.map(({lo, hi}) => {
+    const k = (known || []).find(r => less(lo, r) && less(r, hi));
+    if (k) return {exact:k};
+    const slo = at(s, lo);
+    for (let i = 0; i < 200 && (hi[0] * lo[1] - lo[0] * hi[1]) * STURM_WIDTH > hi[1] * lo[1]; i++){
+      const m = between(lo, hi, 1n, 2n), sm = at(s, m);
+      if (sm === 0) return {exact:m};
+      if (sm === slo) lo = m; else hi = m;
+    }
+    return {lo, hi};
+  });
+  return {chain, total, roots, B, squarefree:s};
+}
+/* p/q to the given number of decimals, rounded half away from zero */
+function fixedDecimal(p, q, digits){
+  const neg = p < ZERO, scale = TEN ** BigInt(digits), n = (absBig(p) * scale * TWO + q) / (TWO * q);
+  const s = n.toString().padStart(digits + 1, "0");
+  return (neg && n !== ZERO ? "−" : "") + s.slice(0, -digits) + "." + s.slice(-digits);
+}
 function runPoly(){
   const err = document.getElementById("poly-err"), box = document.getElementById("poly-out"), tallyBox = document.getElementById("poly-tally");
   err.textContent = "";
-  let P, xin, rows, f, t, dv, Q = null, der, rep, two = null;
+  let P, xin, rows, f, t, dv, Q = null, der, rep, two = null, real = null;
   try{
     const mode = document.getElementById("decmode").value;
     P = parsePoly(document.getElementById("poly-in").value, mode);
@@ -1971,6 +2067,7 @@ function runPoly(){
     der = polyDerivX(P.c, t);
     rep = polyGcdX(P.c, der, t);
     if (rep.g.length > 1) rep.free = polyDivX(P.c, rep.g, t).quo;
+    if (P.c.length > 1) real = realRoots(P.c, t, f.why ? [] : f.roots.map(o => o.r));
     if (Q) two = {sum:polyAddX(P.c, Q.c, t), diff:polyAddX(P.c, Q.c, t, "sub"), prod:polyMulX(P.c, Q.c, t),
       div:polyIsZero(Q.c) ? null : polyDivX(P.c, Q.c, t), gcd:polyGcdX(P.c, Q.c, t)};
   }catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
@@ -2011,6 +2108,17 @@ function runPoly(){
     out.push(step("Derivative and repeated factors", rws, rep.free
       ? "A factor that occurs k times in p occurs k − 1 times in the derivative, so the greatest common divisor of the two holds every repeated factor, whether or not it has a rational root. Dividing p by it leaves a polynomial with the same roots, each of them once. Euclid’s algorithm took " + times(rep.steps, "division") + "."
       : "A factor that occurs k times in p occurs k − 1 times in the derivative. The greatest common divisor of the two, found by Euclid’s algorithm in " + times(rep.steps, "division") + ", is a constant, so no factor of p is repeated and every root, rational or not, is simple."));
+  }
+  if (real){
+    const deg = real.squarefree.length - 1, rws = [];
+    rws.push(row("Sturm sequence", "<span class='reg wrapok'>" + times(real.chain.length, "polynomial") + (deg <= 4 ? ": <span class='dim'>" + real.chain.map(c => polyHTML(c.map(toRatio))).join(" ; ") + "</span>" : "") + "</span>"));
+    rws.push(row("real roots", "<span class='reg wrapok'>" + real.total + " <span class='dim'>distinct, all between −" + real.B + " and " + real.B +
+      (deg - real.total ? "; the other " + (deg - real.total) + " of the " + deg + " distinct roots are not real" : "; every root is real") + "</span></span>"));
+    real.roots.forEach((o, i) => rws.push(row("root " + (i + 1), "<span class='reg wrapok'>" + (o.exact
+      ? "x = " + esc(fullRatio(o.exact)) + " <span class='dim'>exactly</span>"
+      : "≈ " + fixedDecimal(o.lo[0] * o.hi[1] + o.hi[0] * o.lo[1], TWO * o.lo[1] * o.hi[1], 6) + " <span class='dim'>between " + esc(fullRatio(o.lo)) + " and " + esc(fullRatio(o.hi)) + "; not a rational number</span>") + "</span>")));
+    out.push(step("Real roots", rws,
+      "Sturm’s theorem: take p without its repeated factors, its derivative, and then each time the remainder of the two before with its sign changed. The number of changes of sign along this sequence at a, less the number at b, is the number of real roots between a and b. Every sign here is the sign of an exact value, so the count is certain. An interval with several roots is divided until each holds one; an interval with one root is halved, by the sign of p at its middle, until it is shorter than 1/10⁷.", true));
   }
   if (two){
     const rws = [row("q(x)", pol(Q.c)), row("p + q", pol(two.sum)), row("p − q", pol(two.diff)), row("p × q", pol(two.prod))];
@@ -2380,7 +2488,7 @@ const CHECKS = [
   {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; whole powers against repeated multiplication; variables; comparisons inside an expression against the cross-product of the integers; the trace exported as text and as LaTeX; a continued fraction, its last convergent and a sum of unit fractions give back the value; the double nearest to p/q and its exact value as a fraction", n:0},
   {id:"lin",   what:"Linear systems and other bases: random systems of up to four equations, the solution put back into every equation with the independent rational; singular matrices recognised; the 8 × 8 Hilbert system against its known integer solution; binary and hexadecimal expansions give back p/q; the length of the registers recorded at every step; the functions against the independent rational; prime factors multiply back to the number", n:0},
   {id:"more",  what:"Sums, matrices and polynomials: sums and products against the independent rational, the telescoping sum n/(n + 1), an expression written out again from its tree; determinant by cofactors and inverse multiplied back to the identity for random matrices of up to four rows, the 5 × 5 Hilbert matrix; Horner’s scheme against the independent rational; polynomials built from chosen rational roots give those roots back with their multiplicities, and the factorisation agrees with the polynomial at random points", n:0},
-  {id:"rank",  what:"Rank, null space and polynomial arithmetic: random singular systems, the rank against an independent elimination, every vector of the null space sent to zero, the general solution put back into the equations, contradictory systems recognised; sums, products, quotients with remainder, derivatives and greatest common divisors of random polynomials against the independent rational", n:0}
+  {id:"rank",  what:"Rank, null space and polynomial arithmetic: random singular systems, the rank against an independent elimination, every vector of the null space sent to zero, the general solution put back into the equations, contradictory systems recognised; sums, products, quotients with remainder, derivatives and greatest common divisors of random polynomials against the independent rational; systems and matrices that are not square; the number of real roots by Sturm’s theorem and the intervals that enclose them", n:0}
 ];
 function renderChecks(){
   document.getElementById("checks").innerHTML = CHECKS.map(c =>
@@ -2800,7 +2908,7 @@ function runChecks(){
       if (small !== "2,3,-1") ok = false;
       n += 4;
       const refuses = txt => { try{ parseSystem(txt, "exact"); }catch(e){ return true; } return false; };
-      for (const bad of ["", "1 2 3", "1 2\n3", "1 x | 2", "1 2 | 3 4\n5 6 | 7 8", Array(10).join("1 1\n")]){ if (!refuses(bad)) ok = false; n++; }
+      for (const bad of ["", "1 2 | 3\n4 5 6", "1 2\n3", "1 x | 2", "1 2 | 3 4\n5 6 | 7 8", "| 3", "1 | 2 | 3", "1 2 3 4 5 6 7 8 9", Array(10).join("1 1\n")]){ if (!refuses(bad)) ok = false; n++; }
     }
     /* other bases: the digits, with the repeating block, give back p/q */
     for (const base of [2n, 16n]) for (let qi = 1; qi <= 70; qi++) for (let pi = -qi - 3; pi <= 2 * qi; pi += 1 + (qi > 25 ? 3 : 0)){
@@ -2965,7 +3073,7 @@ function runChecks(){
       if (Q.kind !== "system" || fullRatio(toRatio(Z.det.X)) !== "-1" || Z.x.map(c => fullRatio(toRatio(c.X))).join(" ") !== "2 3 -1") ok = false;
       const E = solveSystem(augment(parseSystem("0 1\n1 0", "exact").A));                // one exchange of rows: the sign changes
       if (fullRatio(toRatio(E.det.X)) !== "-1" || E.det.d !== -1) ok = false;
-      if (!refuses(() => parseSystem("1 2 3\n4 5", "exact")) || !refuses(() => parseSystem("1 2 3 4\n5 6 7 8", "exact")) || !refuses(() => parseSystem("1 2\n3 4 5", "exact"))) ok = false;
+      if (!refuses(() => parseSystem("1 2 3\n4 5", "exact")) || !refuses(() => parseSystem("1 2 3 4 5 6 7 8 9 | 1", "exact")) || !refuses(() => parseSystem("1 2\n3 4 5", "exact"))) ok = false;
       n += 12;
     }
 
@@ -3126,6 +3234,76 @@ function runChecks(){
       if (show(polyGcdX(P("1 0 1"), P("1 1"), t).g) !== "1" || show(polyGcdX(P("0"), P("0"), t).g) !== "0" || show(polyGcdX(P("0"), P("2 4"), t).g) !== "x + 2") ok = false;
       if (show(polyMulX(P("1 1"), P("1 -1"), t)) !== "x^2 − 1" || show(polyAddX(P("1 2 3"), P("-1 -2 -3"), t)) !== "0" || show(polyDerivX(P("7"), t)) !== "0") ok = false;
       n += 9;
+    }
+    /* systems and matrices that are not square */
+    for (let it = 0; it < 500; it++){
+      const m = 1 + pick(4), c = 1 + pick(4), A = [], b = [];
+      for (let i = 0; i < m; i++){
+        if (i > 0 && pick(3) === 0){ const k = rr(); A.push(A[0].map(a => refMul(k, a))); b.push(pick(4) ? refMul(k, b[0]) : rr()); }
+        else { A.push(Array.from({length:c}, rr)); b.push(rr()); }
+      }
+      const rank = refRank(A), full = refRank(A.map((row, i) => row.concat([b[i]])));
+      const r = solveSystem(A.map((row, i) => row.map(F).concat([F(b[i])])), true, c);
+      n++;
+      if (m === c && rank === m){ if (r.singular || r.x.some((x, i) => !same(dot(A[i], r.x.map(v => toRatio(v.X))), b[i]))) ok = false; continue; }
+      if (!r.singular || r.rank !== rank || r.kernel.length !== c - rank || r.consistent !== (full === rank)) ok = false;
+      for (const v of r.kernel){ const w = v.map(toRatio); if (w.length !== c || A.some(row => !isZ(dot(row, w)))) ok = false; n++; }
+      if (r.consistent){ const x0 = r.x0.map(toRatio); if (A.some((row, i) => !same(dot(row, x0), b[i]))) ok = false; n++; }
+      const M = solveSystem(A.map(row => row.map(F)), false, c);
+      if (m !== c && (M.rank !== rank || M.kernel.length !== c - rank || M.consistent !== undefined)) ok = false;
+      n++;
+    }
+    {
+      const shape = txt => { const p = parseSystem(txt, "exact"); return p.kind + " " + p.A.length + "x" + p.nc + (p.square ? " square" : ""); };
+      for (const [txt, want] of [["1 2 3 | 6\n4 5 6 | 15", "system 2x3"], ["1 1 | 3\n1 -1 | 1\n2 1 | 5", "system 3x2"], ["1 2 3\n4 5 6", "system 2x2 square"],
+          ["1 2\n3 4\n5 6", "matrix 3x2"], ["1 2 3 4\n5 6 7 8", "matrix 2x4"], ["1 2 3", "matrix 1x3"], ["1 2\n3 4", "matrix 2x2 square"], ["5 | 10", "system 1x1 square"],
+          ["1 2 | 3; 4 5 | 6", "system 2x2 square"], ["7", "matrix 1x1 square"]]){ if (shape(txt) !== want) ok = false; n++; }
+      const run = k => { const p = parseSystem(LIN_EXAMPLES[k], "exact"); return solveSystem(p.A, p.kind === "system", p.nc); }, list = v => v.map(X => fullRatio(toRatio(X))).join(" ");
+      const u = run("under"), o = run("over"), w = run("wide");
+      if (u.rank !== 2 || !u.consistent || list(u.kernel[0]) !== "1 -2 1" || list(u.x0) !== "0 3 0") ok = false;
+      if (o.rank !== 2 || !o.consistent || o.kernel.length !== 0 || list(o.x0) !== "2 1") ok = false;
+      if (w.rank !== 2 || w.kernel.length !== 2 || list(w.kernel[0]) !== "-1 -1 1 0" || list(w.kernel[1]) !== "0 -2 0 1") ok = false;
+      const bad = parseSystem("1 1 | 3\n1 -1 | 1\n2 1 | 6", "exact"), B = solveSystem(bad.A, true, bad.nc);
+      if (B.consistent || B.badRow !== 2) ok = false;
+      n += 4;
+    }
+
+    /* real roots by Sturm's theorem */
+    {
+      const P = txt => parsePoly(txt, "exact").c, lt = (a, b) => a[0] * b[1] < b[0] * a[1];
+      const sq = r => [r[0] * r[0], r[1] * r[1]];
+      for (const [txt, total] of [["1 -6 11 -6", 3], ["1 0 1", 0], ["1 0 -2", 2], ["1 0 -4 0 4", 2], ["1 0 -5 0 4", 4], ["1 0 0 -2", 1], ["3 -1", 1],
+          ["1 0 0 0 1", 0], ["1 0 0 0 -1", 2], ["1 -1 -5 5 6 -6", 5], ["1 0 0", 1], ["-2 0 0 0 0 7", 1], ["1 0 -3 0 3 0 -1", 2], [POLY_EXAMPLES.wilk.c, 12]]){
+        const R = realRoots(P(txt), t, []);
+        if (R.total !== total || R.roots.length !== total) ok = false;
+        for (let i = 1; i < R.roots.length; i++){                 // in ascending order, and apart
+          const a = R.roots[i - 1], b = R.roots[i];
+          if (!lt(a.exact || a.hi, b.exact || b.lo) && !same(a.exact || a.hi, b.exact || b.lo)) ok = false;
+        }
+        n += 2;
+      }
+      const two = realRoots(P("1 0 -2"), t, []);
+      for (const o of two.roots){
+        if (o.exact || !(lt(sq(o.lo), [2n, ONE]) !== lt(sq(o.hi), [2n, ONE])) || !lt([(o.hi[0] * o.lo[1] - o.lo[0] * o.hi[1]) * STURM_WIDTH, o.hi[1] * o.lo[1]], [ONE, ONE])) ok = false;
+        n++;
+      }
+      const five = realRoots(P("1 -1 -5 5 6 -6"), t, [[ONE, ONE]]);
+      if (five.roots.filter(o => o.exact).length !== 1 || !same(five.roots[2].exact, [ONE, ONE])) ok = false;
+      if (fixedDecimal(ONE, 3n, 6) !== "0.333333" || fixedDecimal(-ONE, 3n, 3) !== "−0.333" || fixedDecimal(2n, 3n, 3) !== "0.667" || fixedDecimal(-5n, 2n, 1) !== "−2.5" || fixedDecimal(-ONE, 100000n, 2) !== "0.00") ok = false;
+      n += 2;
+      for (let it = 0; it < 120; it++){
+        const set = [];
+        for (let k = 1 + pick(4); k > 0; k--){ const r = refNorm(BigInt(pick(15) - 7), BigInt(1 + pick(3))); if (!set.some(x => same(x, r))) set.push(r); }
+        let c = [[ONE, ONE]];
+        for (const r of set) for (let m = 1 + pick(2); m > 0; m--) c = rMul(c, [[ONE, ONE], [-r[0], r[1]]]);
+        if (pick(2)) c = rMul(c, [[ONE, ONE], Z, [BigInt(1 + pick(5)), ONE]]);                       // times x^2 + k: no real root more
+        const R = realRoots(toX(c), t, []);
+        if (R.total !== set.length || R.roots.length !== set.length) ok = false;
+        for (const o of R.roots) if (!set.some(r => o.exact ? same(o.exact, r) : lt(o.lo, r) && lt(r, o.hi))) ok = false;
+        const K = realRoots(toX(c), t, set);
+        if (K.roots.some(o => !o.exact || !set.some(r => same(r, o.exact)))) ok = false;
+        n += 3;
+      }
     }
     finish(9, n, ok);
   }
