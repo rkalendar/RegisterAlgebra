@@ -339,14 +339,21 @@ Software (version 1.1.0, GitHub release `v.1.1.0`):
 > https://doi.org/10.5281/zenodo.24434511
 
 The DOI above identifies version 1.1.0, the version described in the revised
-manuscript; cite it for anything the paper reports. Version 1.0.0 is archived at
-https://doi.org/10.5281/zenodo.21630725.
+manuscript; cite it for anything the paper reports. For the additions listed
+below, cite version 1.2.0 (GitHub release `v1.2.0`):
 
-| Version | Released | What changed |
-| --- | --- | --- |
-| 1.2.0 | 2026-12-21 | Algorithms 1–3 unchanged. Added: the [decimal reader](#decimal-input), including repeating decimals; `frac_cmp`; the shift-and-mask and machine-word variants of [Beyond the paper](#beyond-the-paper-shifts-masks-and-machine-words). The [demonstration page](#the-demonstration-page) gained decimal input, expressions, comparison, written-out results and example links |
-| 1.1.0 | 2026-11-22 | The version described in the revised manuscript: admissibility by value, normalisation in register space, explicit invariants |
-| 1.0.0 | 2026-07-27 | First archived version |
+> Kalendar, R. (2026). *RegisterAlgebra: reference implementation of exact
+> register arithmetic* (Version 1.2.0) [Computer software]. Zenodo.
+> https://doi.org/10.5281/zenodo.25473950
+
+https://doi.org/10.5281/zenodo.21630724 stands for all versions and resolves to
+the latest one.
+
+| Version | Released | DOI | What changed |
+| --- | --- | --- | --- |
+| 1.2.0 | 2026-12-21 | [10.5281/zenodo.25473950](https://doi.org/10.5281/zenodo.25473950) | Algorithms 1–3 unchanged. Added: the [decimal reader](#decimal-input), including repeating decimals; `frac_cmp`; the shift-and-mask and machine-word variants of [Beyond the paper](#beyond-the-paper-shifts-masks-and-machine-words). The [demonstration page](#the-demonstration-page) gained decimal input, expressions, comparison, written-out results and example links |
+| 1.1.0 | 2026-11-22 | [10.5281/zenodo.24434511](https://doi.org/10.5281/zenodo.24434511) | The version described in the revised manuscript: admissibility by value, normalisation in register space, explicit invariants |
+| 1.0.0 | 2026-07-27 | [10.5281/zenodo.21630725](https://doi.org/10.5281/zenodo.21630725) | First archived version |
 
 Releases are also preserved in
 [Software Heritage](https://archive.softwareheritage.org/).
