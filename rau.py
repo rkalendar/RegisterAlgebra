@@ -36,6 +36,14 @@ and every number reported in the paper is still produced by the same code:
     relation (6b).
 These additions are interface code and are not described in the paper.
 
+Additions after release 1.2.0, likewise outside the paper:
+  * frac_pow raises an admissible fraction to a whole power by repeated
+    squaring, every product being formula (7c);
+  * continued_fraction, convergents and from_continued_fraction pass
+    between a register fraction and its continued fraction.  The first of
+    them runs the Euclidean algorithm on the two evaluated integers, a
+    fourth place where exact integer division occurs.
+
 Supplementary Material S1.  Requires Python >= 3.8; no dependencies.
 """
 
@@ -192,6 +200,37 @@ def frac_cmp(X, Y):
     s = (d > 0) - (d < 0)
     return -s if (value(X[1]) < 0) != (value(Y[1]) < 0) else s
 
+def frac_pow(X, n):
+    """X to the whole power n, in normal form.
+
+    Binary exponentiation: about log2 |n| squarings and at most as many
+    further multiplications, each of them frac_mul, that is formula (7c)
+    followed by reduce_fraction.  A negative exponent turns the base over
+    first, which exchanges the two register pairs and costs no arithmetic.
+
+    n must be an int.  frac_pow(X, 0) is 1/1 for every X of non-zero value;
+    0 to the power 0 is refused with ValueError, and a negative power of a
+    zero-valued fraction with ZeroDivisionError.
+    """
+    if isinstance(n, bool) or not isinstance(n, int):
+        raise TypeError("the exponent must be an int")
+    _require_admissible(X)
+    if value(X[0]) == 0:
+        if n == 0:
+            raise ValueError("0 to the power 0 is not defined")
+        if n < 0:
+            raise ZeroDivisionError("negative power of a zero-valued register fraction")
+    base = (X[1], X[0]) if n < 0 else X
+    n = abs(n)
+    if n == 0:
+        return (canonicalize(1), canonicalize(1))
+    R = reduce_fraction(base[0], base[1])
+    for bit in bin(n)[3:]:            # the binary digits after the leading 1
+        R = frac_mul(R, R)
+        if bit == "1":
+            R = frac_mul(R, base)
+    return R
+
 # ---- lazy variants: formulas (7a)-(7d) without reduce_fraction ----------
 
 def frac_add_lazy(X, Y):
@@ -246,6 +285,55 @@ def to_ratio(X):
     """(numerator, denominator) of a register fraction, reduced."""
     P, Q = reduce_fraction(X[0], X[1])
     return value(P), value(Q)
+
+# ---- continued fractions -------------------------------------------------
+# The continued fraction of p/q is the record of the Euclidean algorithm on
+# p and q, the same remainder steps that reduce_fraction spends on the gcd.
+# Its convergents are the best approximations of p/q by fractions of smaller
+# denominator, and they are the fractions simplest_between chooses from.
+
+def continued_fraction(X):
+    """The continued fraction [a0; a1, a2, ...] of an admissible fraction.
+
+    Returns the list of partial quotients of the reduced value, with floor
+    division: a0 may be negative, every later term is >= 1, and the last
+    term of a list of two or more is >= 2 (the short form).  A fraction of
+    integer value gives a list of one term.
+    """
+    p, q = to_ratio(X)                # reduced, q > 0
+    terms = []
+    while q:
+        a, r = divmod(p, q)
+        terms.append(a)
+        p, q = q, r
+    return terms
+
+def convergents(terms):
+    """The convergents (h, k) of [a0; a1, a2, ...], each in lowest terms.
+
+    terms is a non-empty sequence of ints with every term after the first
+    >= 1.  Consecutive convergents satisfy h_i k_(i-1) - h_(i-1) k_i = +-1,
+    and the last one is the value of the whole continued fraction.
+    """
+    terms = list(terms)
+    if not terms:
+        raise ValueError("a continued fraction needs at least one term")
+    for i, a in enumerate(terms):
+        if isinstance(a, bool) or not isinstance(a, int):
+            raise TypeError("the terms of a continued fraction must be ints")
+        if i and a < 1:
+            raise ValueError("every term after the first must be at least 1")
+    h0, k0, h1, k1 = 1, 0, terms[0], 1
+    out = [(h1, k1)]
+    for a in terms[1:]:
+        h0, h1 = h1, a * h1 + h0
+        k0, k1 = k1, a * k1 + k0
+        out.append((h1, k1))
+    return out
+
+def from_continued_fraction(terms):
+    """The register fraction, in normal form, with the given continued fraction."""
+    return from_ratio_reduced(*convergents(terms)[-1])
 
 # ---- decimal input -------------------------------------------------------
 # A register fraction is built from integers, so a decimal such as

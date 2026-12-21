@@ -108,10 +108,12 @@ integer* is a tuple `(a, b)`; a *register fraction* is a tuple of two of them.
 | Normalisation (Algorithm 2) | `normalize`, `reg_mul_norm`, `gcd`, `reduce_fraction`, `is_admissible`, `is_normal` | `normalize` works in register space, formula (3d), without evaluating the pair; `reduce_fraction` evaluates the pair, strictly for cancellation, and rejects zero-valued denominators |
 | Rationals (Algorithm 3) | `frac_add`, `frac_sub`, `frac_mul`, `frac_div`, `frac_eq` | Formulas (6b), (7a)–(7d); any admissible operands in, normal form out |
 | Order | `frac_cmp` | Added in release 1.2.0. Returns −1, 0 or 1 from the two cross-products of (6b); no quotient is formed and nothing is reduced. Denominators of negative value are allowed |
+| Powers | `frac_pow` | Added after release 1.2.0. `frac_pow(X, n)` raises an admissible fraction to a whole power `n` by repeated squaring; every product is formula (7c) followed by reduction. A negative exponent turns the base over first. `0` to the power `0` raises `ValueError` |
 | Lazy variants | `frac_add_lazy`, `frac_sub_lazy`, `frac_mul_lazy`, `frac_div_lazy` | The same formulas without reduction — the growth studied by `e4`; zero-valued denominators and zero divisors are rejected here too |
 | Classical variants (Section 11.4) | `frac_add_opt`, `frac_sub_opt`, `frac_mul_opt`, `frac_div_opt` | Decode the registers, run Knuth's algorithm with input-side cancellation on plain integers, re-encode. They do **not** execute formulas (7a)–(7d) and require operands in normal form |
 | Constructors | `from_int`, `from_ratio`, `from_ratio_reduced`, `as_ratio`, `to_ratio` | Interface code, not part of the operation set. `from_ratio` encodes verbatim (unreduced); `from_ratio_reduced` returns normal form, like `Fraction(p, q)` |
 | Decimal input | `from_decimal`, `decimal_to_ratio`, `simplest_between` | Interface code, added in release 1.2.0 and not part of the paper. Reads a decimal string as a ratio of integers; see [Decimal input](#decimal-input) |
+| Continued fractions | `continued_fraction`, `convergents`, `from_continued_fraction` | Interface code, added after release 1.2.0 and not part of the paper. `continued_fraction(from_ratio(355, 113))` is `[3, 7, 16]`, and `convergents([3, 7, 16])` is `[(3, 1), (22, 7), (355, 113)]` |
 
 ## Decimal input
 
