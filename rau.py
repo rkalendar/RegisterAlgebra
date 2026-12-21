@@ -170,6 +170,19 @@ def frac_eq(X, Y):                                       # relation (6b)
     _require_admissible(X); _require_admissible(Y)
     return value(reg_mul(X[0], Y[1])) == value(reg_mul(X[1], Y[0]))
 
+def frac_cmp(X, Y):
+    """Order of two admissible fractions: -1, 0 or 1 for X < Y, X = Y, X > Y.
+
+    The same two cross-products as in relation (6b).  Their difference has
+    the sign of X - Y when the two denominators have values of the same
+    sign, and the opposite sign otherwise.  No quotient is formed and
+    nothing is reduced.  frac_cmp(X, Y) == 0 exactly when frac_eq(X, Y).
+    """
+    _require_admissible(X); _require_admissible(Y)
+    d = value(reg_mul(X[0], Y[1])) - value(reg_mul(Y[0], X[1]))
+    s = (d > 0) - (d < 0)
+    return -s if (value(X[1]) < 0) != (value(Y[1]) < 0) else s
+
 # ---- lazy variants: formulas (7a)-(7d) without reduce_fraction ----------
 
 def frac_add_lazy(X, Y):
@@ -272,17 +285,34 @@ def decimal_to_ratio(text, nearest=True):
         "0.166667" -> (1, 6)      "0.3"     -> (3, 10)
         "0.3333"   -> (1, 3)      "3.14159" -> (314159, 100000)
 
+    A repeating decimal is written with its repeating block in brackets.
+    With s digits a before the block and L digits b in it, i.a(b) is
+    exactly (i*10**s + a + b/(10**L - 1)) / 10**s; no interval and no
+    choice are involved, so `nearest` has no effect on it.
+
+        "0.1(6)" -> (1, 6)        "0.(142857)" -> (1, 7)        "0.(9)" -> (1, 1)
+
     The decimal separator may be a point or a comma.
     """
     if not isinstance(text, str):
         raise TypeError("the decimal must be given as a string, not as a float")
     s = "".join(text.split()).replace(",", ".")
     neg = s.startswith("-")
-    whole, sep, frac = s.lstrip("+-").partition(".")
-    if (s[:1] in "+-" and s[1:2] in ("+", "-")) or not (whole + frac) \
-            or (sep and not frac) \
-            or not (whole + frac).isascii() or not (whole + frac).isdigit():
+    body, rep = s.lstrip("+-"), None
+    if body.endswith(")") and "(" in body:                 # i.a(b)
+        body, _, rep = body[:-1].partition("(")
+    whole, sep, frac = body.partition(".")
+    digits = whole + frac + (rep or "")
+    if (s[:1] in "+-" and s[1:2] in ("+", "-")) or not digits \
+            or (sep and not frac and rep is None) \
+            or (rep is not None and (not sep or not rep)) \
+            or not digits.isascii() or not digits.isdigit():
         raise ValueError("not a decimal number: %r" % (text,))
+    if rep is not None:
+        D, N = 10 ** len(frac), 10 ** len(rep) - 1
+        n = int(whole + frac or "0") * N + int(rep)
+        g = _gcd(n, D * N)
+        return (-n if neg else n) // g, D * N // g
     d = len(frac)
     D = 10 ** d
     n = int(whole + frac)
