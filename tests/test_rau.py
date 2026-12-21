@@ -19,7 +19,8 @@ from rau import (value, canonicalize, normalize, reg_mul_norm, gcd,
                  frac_add_lazy, frac_sub_lazy, frac_mul_lazy, frac_div_lazy,
                  frac_add_opt, frac_sub_opt, frac_mul_opt, frac_div_opt,
                  from_int, from_ratio, from_ratio_reduced, as_ratio, to_ratio,
-                 simplest_between, decimal_to_ratio, from_decimal, frac_cmp)
+                 simplest_between, decimal_to_ratio, from_decimal, frac_cmp,
+                 frac_pow, continued_fraction, convergents, from_continued_fraction)
 
 SEED = 20260713
 
@@ -360,6 +361,121 @@ class Order(unittest.TestCase):
     def test_arithmetic_on_decimals(self):
         r = frac_add(from_decimal("0.333333"), from_decimal("0.166667"))
         self.assertEqual(to_ratio(r), (1, 2))
+
+
+class Powers(unittest.TestCase):
+    def test_examples(self):
+        self.assertEqual(to_ratio(frac_pow(from_ratio(2, 3), 5)), (32, 243))
+        self.assertEqual(to_ratio(frac_pow(from_ratio(2, 1), -3)), (1, 8))
+        self.assertEqual(to_ratio(frac_pow(from_ratio(-2, 1), 2)), (4, 1))
+        self.assertEqual(to_ratio(frac_pow(from_ratio(4, 6), 1)), (2, 3))
+        self.assertEqual(to_ratio(frac_pow(from_ratio(2, -4), -1)), (-2, 1))
+        self.assertEqual(to_ratio(frac_pow(from_decimal("0.(3)"), -2)), (9, 1))
+        self.assertEqual(frac_pow(from_ratio(7, 5), 0), ((-1, 1), (-1, 1)))
+        self.assertEqual(to_ratio(frac_pow(from_ratio(0, 5), 3)), (0, 1))
+        self.assertEqual(to_ratio(frac_pow(from_ratio(1, 2), 100)), (1, 2 ** 100))
+
+    def test_agrees_with_fraction(self):
+        rng = random.Random(SEED + 7)
+        for _ in range(3000):
+            p = rng.randint(-30, 30)
+            q = rng.choice((-1, 1)) * rng.randint(1, 30)
+            n = rng.randint(-25, 25)
+            if p == 0 and n <= 0:
+                continue
+            X = from_ratio(p, q)
+            k, m = rng.randint(-5, 5), rng.randint(-5, 5)   # another pair, same value
+            X2 = ((X[0][0] + 3 * k, X[0][1] - 2 * k), (X[1][0] + 3 * m, X[1][1] - 2 * m))
+            want = Fraction(p, q) ** n
+            for Z in (X, X2):
+                R = frac_pow(Z, n)
+                self.assertTrue(is_normal(R), (p, q, n))
+                self.assertEqual(Fraction(*to_ratio(R)), want, (p, q, n))
+
+    def test_agrees_with_repeated_multiplication(self):
+        X = from_ratio(-3, 7)
+        R = from_ratio_reduced(1, 1)
+        for n in range(0, 40):
+            self.assertEqual(frac_pow(X, n), R, n)
+            R = frac_mul(R, X)
+
+    def test_large_exponent(self):
+        R = frac_pow(from_ratio(3, 2), 5000)
+        self.assertEqual(to_ratio(R), (3 ** 5000, 2 ** 5000))
+        self.assertEqual(to_ratio(frac_mul(R, frac_pow(from_ratio(3, 2), -5000))), (1, 1))
+
+    def test_rejected_arguments(self):
+        zero, half = from_ratio(0, 3), from_ratio(1, 2)
+        with self.assertRaises(ValueError):
+            frac_pow(zero, 0)
+        with self.assertRaises(ZeroDivisionError):
+            frac_pow(zero, -1)
+        with self.assertRaises(ZeroDivisionError):
+            frac_pow(((1, 0), (3, -2)), 2)
+        for bad in (0.5, "2", None, True, Fraction(1, 2)):
+            with self.assertRaises(TypeError):
+                frac_pow(half, bad)
+
+
+class ContinuedFractions(unittest.TestCase):
+    def test_examples(self):
+        self.assertEqual(continued_fraction(from_ratio(355, 113)), [3, 7, 16])
+        self.assertEqual(convergents([3, 7, 16]), [(3, 1), (22, 7), (355, 113)])
+        self.assertEqual(continued_fraction(from_ratio(-17, 5)), [-4, 1, 1, 2])
+        self.assertEqual(continued_fraction(from_ratio(6, 3)), [2])
+        self.assertEqual(continued_fraction(from_ratio(0, -4)), [0])
+        self.assertEqual(continued_fraction(from_ratio(1, -6)), [-1, 1, 5])
+        self.assertEqual(continued_fraction(from_decimal("3.14159", nearest=False)),
+                         [3, 7, 15, 1, 25, 1, 7, 4])
+        self.assertEqual(to_ratio(from_continued_fraction([0, 2, 10])), (10, 21))
+
+    def test_round_trip_and_shape(self):
+        rng = random.Random(SEED + 8)
+        for _ in range(4000):
+            p = rng.randint(-10 ** 6, 10 ** 6)
+            q = rng.choice((-1, 1)) * rng.randint(1, 10 ** 6)
+            X = from_ratio(p, q)
+            terms = continued_fraction(X)
+            self.assertTrue(all(a >= 1 for a in terms[1:]), (p, q))
+            if len(terms) > 1:
+                self.assertGreaterEqual(terms[-1], 2, (p, q))
+            cv = convergents(terms)
+            F = Fraction(p, q)
+            self.assertEqual(cv[-1], (F.numerator, F.denominator))
+            for i in range(1, len(cv)):
+                det = cv[i][0] * cv[i - 1][1] - cv[i - 1][0] * cv[i][1]
+                self.assertEqual(det, 1 if i % 2 else -1, (p, q, i))
+            R = from_continued_fraction(terms)
+            self.assertTrue(is_normal(R))
+            self.assertTrue(frac_eq(R, X))
+
+    def test_convergents_are_best_approximations(self):
+        # no fraction of smaller denominator lies closer than a convergent
+        for p, q in ((355, 113), (17, 5), (89, 55), (1000, 729), (7, 100)):
+            F = Fraction(p, q)
+            for h, k in convergents(continued_fraction(from_ratio(p, q))):
+                err = abs(F - Fraction(h, k))
+                for d in range(1, k):
+                    n = round(F * d)
+                    self.assertGreater(abs(F - Fraction(n, d)), err, (p, q, h, k, d))
+
+    def test_simplest_between_returns_a_convergent_or_a_neighbour(self):
+        # the reading of a decimal: 0.166667 is read as 1/6, a convergent
+        # of the fraction written, 166667/1000000
+        exact = from_decimal("0.166667", nearest=False)
+        self.assertIn(decimal_to_ratio("0.166667"), convergents(continued_fraction(exact)))
+
+    def test_rejected_arguments(self):
+        with self.assertRaises(ValueError):
+            convergents([])
+        with self.assertRaises(ValueError):
+            convergents([1, 0, 2])
+        with self.assertRaises(ValueError):
+            convergents([1, 2, -3])
+        with self.assertRaises(TypeError):
+            convergents([1, 2.0])
+        with self.assertRaises(ZeroDivisionError):
+            continued_fraction(((1, 0), (3, -2)))
 
 
 def from_int_pair(n):
