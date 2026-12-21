@@ -278,8 +278,8 @@
 
 <section>
   <div class="sec-head"><h2>Chain the operations</h2><span class="ref">§8 algorithm 3, step after step</span></div>
-  <p class="sec-lede">A whole expression can be evaluated in one go. Each operation is carried out by Algorithm 3, and its reduced result, still a register fraction, is the operand of the next one; nothing is rounded between the steps. Write + − × ÷ (or * and /) and brackets. A number may be an integer, a fraction such as 3/4, or a decimal, which is read as the setting above prescribes; 0.1(6) is accepted here too. Copy link puts the example into the address of the page, so that it can be passed on.</p>
-  <p class="sec-lede">Under the exact value the page writes it out as a decimal, by long division of the two integers once the computation is over, and repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
+  <p class="sec-lede">A whole expression can be evaluated in one go. Each operation is carried out by Algorithm 3, and its reduced result, still a register fraction, is the operand of the next one; nothing is rounded between the steps. Write + − × ÷ (or * and /) and brackets, and ^ for a power with a whole exponent, as in (2/3)^5 or 2^-3; a power is computed by repeated squaring, every product by Algorithm 3. A number may be an integer, a fraction such as 3/4, or a decimal, which is read as the setting above prescribes; 0.1(6) is accepted here too. Copy link puts the example into the address of the page, so that it can be passed on.</p>
+  <p class="sec-lede">Under the exact value the page writes it out in other forms, all obtained from the two integers once the computation is over: as a decimal, as a continued fraction with its convergents, and as a sum of unit fractions. It also repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
 
   <div class="controls">
     <div class="field wide">
@@ -601,6 +601,67 @@ function decimalHTML(p, q){
     " repeats for ever" + (e.start ? ", after " + plural(e.start, "leading digit") : "") + ")</span>";
 }
 
+/* Continued fraction of p/q, q > 0: the quotients of the Euclidean algorithm,
+   [a0; a1, a2, ...] with floor division, so a_i >= 1 for i >= 1 also when p < 0. */
+function continuedFraction(p, q){
+  const terms = [];
+  let a = p, b = q;
+  while (b !== ZERO){
+    const r = ((a % b) + b) % b;
+    terms.push((a - r) / b);
+    a = b; b = r;
+  }
+  return terms;
+}
+function convergents(terms){
+  let h0 = ONE, k0 = ZERO, h1 = terms[0], k1 = ONE;
+  const out = [[h1, k1]];
+  for (let i = 1; i < terms.length; i++){
+    [h0, h1] = [h1, terms[i] * h1 + h0];
+    [k0, k1] = [k1, terms[i] * k1 + k0];
+    out.push([h1, k1]);
+  }
+  return out;
+}
+function cfHTML(p, q){
+  const terms = continuedFraction(p, q), SHOW = 24;
+  if (terms.length === 1) return "[" + clip(terms[0]) + "] <span class='dim'>(a whole number)</span>";
+  const shown = terms.slice(1, SHOW + 1).map(t => clip(t, 10)).join(", ");
+  const cv = convergents(terms).map(plainRatio);
+  const list = cv.length <= 8 ? cv : cv.slice(0, 6).concat("…", cv[cv.length - 1]);
+  return "[" + clip(terms[0], 10) + "; " + shown + (terms.length > SHOW + 1 ? ", … <span class='dim'>(" + terms.length + " terms)</span>" : "") + "]" +
+    " <span class='dim'>convergents " + list.join(", ") + "</span>";
+}
+/* Greedy expansion of n/d, 0 < n/d < 1, into distinct unit fractions: the denominators,
+   or null when the expansion runs past eight terms or forty digits. */
+function unitFractions(n, d){
+  const out = [];
+  while (n !== ZERO){
+    const c = (d + n - ONE) / n;                           // ceil(d/n): 1/c is the largest unit fraction <= n/d
+    if (out.length === 8 || c.toString().length > 40) return null;
+    out.push(c);
+    n = n * c - d; d = d * c;
+    const g = gcd(n, d) || ONE; n /= g; d /= g;
+  }
+  return out;
+}
+/* rows that exist only for some values: a mixed number, a sum of unit fractions */
+function mixedHTML(p, q){
+  const neg = p < ZERO, a = neg ? -p : p, ip = a / q, r = a % q;
+  if (ip === ZERO || r === ZERO) return null;
+  const body = clip(ip) + " + " + clip(r) + " / " + clip(q);
+  return neg ? "−(" + body + ")" : body;
+}
+function unitHTML(p, q){
+  const neg = p < ZERO, a = neg ? -p : p, ip = a / q, r = a % q;
+  if (r === ZERO) return null;
+  const terms = unitFractions(r, q);
+  if (!terms) return "<span class='dim'>the greedy expansion is too long to show</span>";
+  if (ip === ZERO && terms.length === 1) return null;      // already a unit fraction
+  const body = (ip === ZERO ? [] : [clip(ip)]).concat(terms.map(c => "1 / " + clip(c))).join(" + ");
+  return neg ? "−(" + body + ")" : body;
+}
+
 /* the double nearest to p/q (round to nearest, ties to even), q > 0 */
 function nearestDouble(p, q){
   if (p === ZERO) return 0;
@@ -652,11 +713,13 @@ function doubleHTML(p, q, x){
     esc(String(best)) + ", so accuracy was lost along the way)</span>";
 }
 const FLOAT_OP = {add:(a, b) => a + b, sub:(a, b) => a - b, mul:(a, b) => a * b, div:(a, b) => a / b};
-const WRITTEN_NOTE = "The decimal line is the long division of the two integers of the result, done after the computation is over. The double-precision line repeats the computation in binary floating point, each operand first rounded to the nearest double, and states exactly how far the outcome lies from the value above.";
+const WRITTEN_NOTE = "These forms are derived from the two integers of the result after the computation is over. The decimal is their long division. The continued fraction is the record of the Euclidean algorithm on them, and its convergents are the best approximations by fractions of smaller denominator, the ones the reading of a decimal chooses from. The unit fractions are the greedy expansion: the largest one that fits is taken each time. The double-precision line repeats the computation in binary floating point, each operand first rounded to the nearest double, and states exactly how far the outcome lies from the value above.";
 function writtenOutHTML(p, q, x){
   const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span class='reg wrapok'>" + v + "</span></div>";
   return "<div class='step'><div class='step-title'>The same value, written out</div><div class='step-rows'>" +
-    row("as a decimal", decimalHTML(p, q)) + row("in double precision", doubleHTML(p, q, x)) +
+    [["as a mixed number", mixedHTML(p, q)], ["as a decimal", decimalHTML(p, q)], ["as a continued fraction", cfHTML(p, q)],
+     ["as unit fractions", unitHTML(p, q)], ["in double precision", doubleHTML(p, q, x)]]
+      .filter(r => r[1] !== null).map(r => row(r[0], r[1])).join("") +
     "</div><p class='step-note'>" + esc(WRITTEN_NOTE) + "</p></div>";
 }
 const tallyHTML = t =>
@@ -669,7 +732,27 @@ const tallyHTML = t =>
   "<span class='chip'>counts in the unit-cost model, not running time</span>";
 
 /* ---------------- expressions ---------------- */
-const OP_SIGN = {add:"⊕", sub:"⊖", mul:"⊗", div:"⊘"};
+const OP_SIGN = {add:"⊕", sub:"⊖", mul:"⊗", div:"⊘", pow:"^"};
+const MAX_EXPONENT = 512n;
+/* X to a whole power n by binary exponentiation: every product is Algorithm 3, counted in t.
+   A negative exponent turns the base over first, which costs no arithmetic. */
+function tracedPow(X, n, t){
+  if (value(X[0]) === ZERO){
+    if (n === ZERO) throw new RangeError("0^0 is not defined.");
+    if (n < ZERO) throw new RangeError(ZERO_DIV);
+  }
+  const an = n < ZERO ? -n : n;
+  let base = n < ZERO ? [X[1], X[0]] : X, R = fromRatio(ONE, ONE), sq = 0, mu = 0;
+  if (an !== ZERO){
+    const bits = an.toString(2);
+    R = base;
+    for (let i = 1; i < bits.length; i++){
+      R = tracedOp("mul", R, R, t).R; sq++;
+      if (bits[i] === "1"){ R = tracedOp("mul", R, base, t).R; mu++; }
+    }
+  }
+  return {R:reduceFraction(R[0], R[1]), sq, mu};
+}
 const OP_FORMULA = {add:"(7a)", sub:"(7b)", mul:"(7c)", div:"(7d)"};
 /* one operation of Algorithm 3 with its operation count; the same sequence as in the trace panel */
 function tracedOp(op, X, Y, t){
@@ -690,11 +773,12 @@ function tracedOp(op, X, Y, t){
   return {raw:[num, den], R:[cCanon(nv / g, t), cCanon(dv / g, t)]};
 }
 
-const EXPR_HELP = "Write numbers joined by + − × ÷, with brackets where needed, for example (1/3 + 1/6) × 2.";
+const EXPR_HELP = "Write numbers joined by + − × ÷ or ^, with brackets where needed, for example (1/3 + 1/6) × 2.";
 const EXPR_OPS = {"+":"add", "⊕":"add", "-":"sub", "−":"sub", "–":"sub", "⊖":"sub",
                   "*":"mul", "×":"mul", "·":"mul", "⊗":"mul", "/":"div", "÷":"div", ":":"div", "⊘":"div"};
 const MAX_STEPS = 12;
-/* Grammar: sum = product {(+|−) product}; product = unary {(×|÷) unary}; unary = [−] unary | number | ( sum ).
+/* Grammar: sum = product {(+|−) product}; product = unary {(×|÷) unary}; unary = [−] unary | power;
+   power = primary [^ unary]; primary = number | ( sum ). So −2^2 is −(2^2) and 2^3^2 is 2^(3^2).
    A fraction written without spaces, 3/4, is one number, except straight after a division sign,
    so that 1 / 2/3 keeps its usual meaning (1 ÷ 2) ÷ 3. */
 function parseExpr(s){
@@ -709,6 +793,8 @@ function parseExpr(s){
     const afterDiv = last && last.t === "op" && last.op === "div";
     const m = rest.match(/^\d*[.,]\d*\(\d+\)/) || rest.match(/^\d*[.,]\d+/) || (!afterDiv && rest.match(/^\d+\/\d+(?![.,\d])/)) || rest.match(/^\d+/);
     if (m){ toks.push({t:"num", text:m[0]}); i += m[0].length; }
+    else if (c === "^"){ toks.push({t:"op", op:"pow"}); i++; }
+    else if (rest.startsWith("**")){ toks.push({t:"op", op:"pow"}); i += 2; }
     else if (c === "(" || c === ")"){ toks.push({t:c}); i++; }
     else if (EXPR_OPS[c]){ toks.push({t:"op", op:EXPR_OPS[c]}); i++; }
     else throw new Error("The character “" + c + "” is not understood. " + EXPR_HELP);
@@ -734,7 +820,13 @@ function parseExpr(s){
       if (e.num !== undefined && e.num[0] !== "-") return {num:"-" + e.num};
       return {op:"sub", L:{num:"0"}, R:e};                 // −(…) is 0 ⊖ (…)
     }
-    return primary();
+    return power();
+  }
+  function power(){
+    const b = primary();
+    if (!isOp("pow")) return b;
+    pos++;
+    return {op:"pow", L:b, R:unary()};
   }
   function product(){ let e = unary();   while (isOp("mul", "div")){ const op = toks[pos++].op; e = {op, L:e, R:unary()}; }   return e; }
   function sum(){     let e = product(); while (isOp("add", "sub")){ const op = toks[pos++].op; e = {op, L:e, R:product()}; } return e; }
@@ -753,6 +845,18 @@ function evalExpr(text, mode){
       return {X:inp.X, d:nearestDouble(r[0], r[1]), label:plainRatio(r)};
     }
     const L = walk(n.L), R = walk(n.R);
+    if (n.op === "pow"){
+      const [ep, eq] = toRatio(R.X);
+      if (eq !== ONE) throw new Error("An exponent must be a whole number; this one is " + ep + "/" + eq + ".");
+      if (ep > MAX_EXPONENT || ep < -MAX_EXPONENT) throw new Error("Keep an exponent between −" + MAX_EXPONENT + " and " + MAX_EXPONENT + ".");
+      if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable.");
+      let o;
+      try{ o = tracedPow(L.X, ep, t); }
+      catch(e){ throw new Error(e.message === ZERO_DIV ? "Division by zero in step " + (steps.length + 1) + ": a negative power of zero." : e.message); }
+      steps.push({op:"pow", L, R, n:ep, sq:o.sq, mu:o.mu, res:o.R});
+      return {X:o.R, d:Math.pow(L.d, Number(ep)),
+              label:"<span class='dim'>step " + steps.length + ":</span> " + ratioHTML(o.R)};
+    }
     if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable.");
     if (n.op === "div" && value(R.X[0]) === ZERO)
       throw new Error("Division by zero in step " + (steps.length + 1) + ": the divisor has value zero.");
@@ -784,7 +888,14 @@ function runExpr(){
       "Each decimal is read once, before the arithmetic, by the rule of the section above. Every step below is exact for the fractions shown here."));
   if (!r.steps.length)
     out.push(step("The value as a register fraction", [row("value", fracHTML(r.X))], "There is no operation to carry out."));
-  r.steps.forEach((s, i) => out.push(step("Step " + (i + 1) + " of " + r.steps.length, [
+  const times = (k, w) => k + " " + w + (k === 1 ? "" : "s");
+  r.steps.forEach((s, i) => out.push(step("Step " + (i + 1) + " of " + r.steps.length, s.op === "pow" ? [
+    row("operation", "<span class='reg wrapok'>" + s.L.label + " &nbsp;^&nbsp; " + s.R.label + "</span>"),
+    row("repeated squaring", "<span class='reg wrapok dim'>" +
+      (s.n < ZERO ? "the base is turned over, then " : "") +
+      (s.sq + s.mu === 0 ? "no product is needed" : times(s.sq, "squaring") + " and " + times(s.mu, "multiplication") + ", each by formula (7c) and reduced") + "</span>"),
+    row("reduced", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
+  ] : [
     row("operation", "<span class='reg wrapok'>" + s.L.label + " &nbsp;" + OP_SIGN[s.op] + "&nbsp; " + s.R.label + "</span>"),
     row("raw, formula " + OP_FORMULA[s.op], fracHTML(s.raw)),
     row("reduced", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
@@ -1149,7 +1260,7 @@ const CHECKS = [
   {id:"diff",  what:"Differential test against an independent BigInt rational: Algorithm 3, lazy (7a)–(7d), equality, re-encoded operands; zero numerators included, and a quotient multiplied back by its divisor", n:0},
   {id:"dom",   what:"Domain: denominators (3k, −2k) with value zero are rejected; representatives of zero behave as zero; division by a value of zero is rejected", n:0},
   {id:"dec",   what:"Decimal input: p/q with q ≤ 31, rounded and truncated to 4, 6 and 9 digits, is read back as p/q; read exactly, the same digits give n/10^d", n:0},
-  {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; the double nearest to p/q and its exact value as a fraction", n:0}
+  {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; whole powers against repeated multiplication; a continued fraction, its last convergent and a sum of unit fractions give back the value; the double nearest to p/q and its exact value as a fraction", n:0}
 ];
 function renderChecks(){
   document.getElementById("checks").innerHTML = CHECKS.map(c =>
@@ -1408,6 +1519,49 @@ function runChecks(){
         if ((want === 0) !== fracEq(X, Y)) ok = false;
         n += 4;
       }
+    /* powers: against repeated multiplication in the independent rational, exponents of either sign */
+    for (let i = 0; i < 600; i++){
+      const p = BigInt(pick(25) - 12), q = BigInt(pick(9) + 1), e = pick(23) - 11;
+      const txt = "(" + p + "/" + q + ")^" + e;
+      if (p === ZERO && e <= 0){ if (!refuses(txt)) ok = false; n++; continue; }
+      let want = [ONE, ONE];
+      const b = e < 0 ? refNorm(q, p) : refNorm(p, q);
+      for (let k = 0; k < Math.abs(e); k++) want = refMul(want, b);
+      const r = evalExpr(txt, "exact"), got = toRatio(r.X);
+      if (got[0] !== want[0] || got[1] !== want[1] || r.steps.length !== 1) ok = false;
+      n += 2;
+    }
+    for (const [txt, p, q] of [["2^10", 1024n, 1n], ["-2^2", -4n, 1n], ["(-2)^2", 4n, 1n], ["2^3^2", 512n, 1n], ["2**-3", 1n, 8n],
+        ["(2/3)^5", 32n, 243n], ["2 × 3^2", 18n, 1n], ["2^(1+2)", 8n, 1n], ["0.5^2", 1n, 4n], ["(1/2)^0", 1n, 1n], ["0.(3)^-2", 9n, 1n],
+        ["(4/6)^1", 2n, 3n], ["(2/-4)^-1", -2n, 1n], ["(3/2)^512 ÷ (3/2)^511", 3n, 2n]]){
+      const got = toRatio(evalExpr(txt, "nearest").X);
+      if (got[0] !== p || got[1] !== q) ok = false;
+      n++;
+    }
+    for (const bad of ["2^", "^2", "2^(1/2)", "0^0", "0^-1", "2^513", "2^-513", "2^0.5"]){ if (!refuses(bad)) ok = false; n++; }
+    /* continued fractions and unit fractions */
+    for (let qi = 1; qi <= 90; qi++) for (let pi = -qi - 5; pi <= 3 * qi; pi += 1 + (qi > 30 ? 2 : 0)){
+      const [p, q] = refNorm(BigInt(pi), BigInt(qi));
+      const terms = continuedFraction(p, q), cv = convergents(terms), last = cv[cv.length - 1];
+      if (last[0] !== p || last[1] !== q) ok = false;
+      for (let i = 1; i < terms.length; i++) if (terms[i] < ONE) ok = false;
+      if (terms.length > 1 && terms[terms.length - 1] === ONE) ok = false;        // the short form
+      for (let i = 1; i < cv.length; i++)                                          // neighbours: h_i k_{i-1} − h_{i-1} k_i = ±1
+        if (cv[i][0] * cv[i - 1][1] - cv[i - 1][0] * cv[i][1] !== (i % 2 ? ONE : -ONE)) ok = false;
+      n += 3;
+      const a = p < ZERO ? -p : p, r = a % q;
+      if (r !== ZERO){
+        const u = unitFractions(r, q);
+        if (u){
+          let sum = [ZERO, ONE];
+          for (const c of u) sum = refAdd(sum, [ONE, c]);
+          const want = refNorm(r, q);
+          if (sum[0] !== want[0] || sum[1] !== want[1] || new Set(u.map(String)).size !== u.length) ok = false;
+        }
+        n++;
+      }
+    }
+
     /* doubles: nearestDouble agrees with the machine division; a double is recovered exactly from its fraction */
     for (let i = 0; i < 4000; i++){
       const p = (rnd() >> 12n) - (1n << 51n), q = (rnd() >> 12n) + ONE;

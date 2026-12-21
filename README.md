@@ -170,10 +170,10 @@ transcription of the algorithms, not `rau.py`.
 | --- | --- |
 | Encode an integer | The canonical pair of any integer, with the operations it costs |
 | Compute with fractions | One operation on two values, traced step by step: cross-products, formulas (7a)–(7d), evaluation and cancellation by the gcd, with the operation count. The result can be sent back to the first field to continue. The last entry of the operation list compares the two values (`<`, `=`, `>`) from the same cross-products, without a division |
-| Chain the operations | A whole expression, such as `(1/3 + 1/6) × 2`, evaluated one operation at a time by Algorithm 3; nothing is rounded between the steps. It accepts `+ − × ÷` (or `*` and `/`), brackets, integers, fractions and decimals, up to 12 operations |
+| Chain the operations | A whole expression, such as `(1/3 + 1/6) × 2`, evaluated one operation at a time by Algorithm 3; nothing is rounded between the steps. It accepts `+ − × ÷` (or `*` and `/`), `^` for a power with a whole exponent between −512 and 512, brackets, integers, fractions and decimals, up to 12 operations. A power is computed by repeated squaring and counts as one operation |
 | The representative matters | Non-canonical pairs, normalisation in register space, and the growth of the raw product |
 | Why reduction is not optional | Register size of a harmonic sum with and without reduction |
-| Checks running in this page | A reduced version of the validation, about 499,000 checks, run in the visitor's browser |
+| Checks running in this page | A reduced version of the validation, about 528,000 checks, run in the visitor's browser |
 
 A decimal typed into the page is read by the rule of the
 [previous section](#decimal-input), or exactly as written if that is selected.
@@ -184,17 +184,23 @@ In an expression a fraction written without spaces, `3/4`, is one number, except
 directly after a division sign, so that `1 / 2/3` keeps its usual meaning
 `(1 ÷ 2) ÷ 3`.
 
-Under an exact result the page prints two more lines:
+Under an exact result the page writes the value out in other forms:
 
 - **the decimal expansion**, obtained by long division of the two integers after
   the computation is over, with the repeating block in brackets: 1/7 is
   `0.(142857)`, 5/6 is `0.8(3)`;
+- **the continued fraction** with its convergents, the record of the Euclidean
+  algorithm on the two integers: 355/113 is `[3; 7, 16]` with convergents 3,
+  22/7, 355/113. These are the fractions the reading of a decimal chooses from;
+- **a mixed number and a sum of unit fractions**, where they apply: 17/5 is
+  `3 + 2/5` and `3 + 1/3 + 1/15`. The unit fractions are the greedy expansion and
+  are left out when it runs past eight terms;
 - **the same computation in double precision**, each operand first rounded to
   the nearest double, together with the exact distance between that outcome and
   the true value. For `0.1 + 0.2 − 0.3` the exact value is 0 and the double is
   `5.551115123125783e-17`.
 
-The second line is the only place where the page uses floating point for a
+The last line is the only place where the page uses floating point for a
 value (the chart is the other use); the register arithmetic above it does not.
 
 **Copy link** puts the current example into the part of the address after `#`,
