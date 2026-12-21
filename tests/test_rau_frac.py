@@ -17,7 +17,9 @@ sys.path.insert(0, ROOT)
 
 from rau import (from_ratio, to_ratio, frac_add, frac_sub, frac_mul, frac_div, frac_cmp, frac_pow,
                  frac_abs, frac_floor, frac_ceil, frac_min, frac_max, frac_gcd, frac_lcm, frac_sum,
-                 expansion, factorize, solve_linear, determinant, inverse, poly_eval, poly_rational_roots)
+                 expansion, factorize, solve_linear, determinant, inverse, poly_eval, poly_rational_roots,
+                 rank, null_space, solve_general, poly_add, poly_sub, poly_mul, poly_divmod,
+                 poly_derivative, poly_gcd, poly_sturm_chain, poly_count_real_roots, _isolate)
 
 BINARY = {"add": frac_add, "sub": frac_sub, "mul": frac_mul, "div": frac_div,
           "min": frac_min, "max": frac_max, "gcd": frac_gcd, "lcm": frac_lcm}
@@ -68,7 +70,6 @@ class WordSizeFractions(unittest.TestCase):
             left, right = line.split(" = ")
             name, args = left.split()[0], [int(v) for v in left.split()[1:]]
             got = [int(v) for v in right.split()]
-            seen[name] = seen.get(name, 0) + 1
             if name in BINARY:
                 want = flat(BINARY[name](from_ratio(args[0], args[1]), from_ratio(args[2], args[3])))
             elif name == "cmp":
@@ -109,10 +110,48 @@ class WordSizeFractions(unittest.TestCase):
                 for X, m in roots:
                     want += flat(X) + [m]
                 want += [len(rest)] + rest
+            elif name == "rnk":
+                n, m = args[0], args[1]
+                cells = [from_ratio(args[i], args[i + 1]) for i in range(2, len(args), 2)]
+                A, b = [cells[i * m:(i + 1) * m] for i in range(n)], cells[n * m:]
+                basis = null_space(A)
+                want = [rank(A), len(basis)] + [v for vec in basis for c in vec for v in flat(c)]
+                if got[-1] == -1:                  # the range ended inside solve_general
+                    got, name = got[:-1], "rnk-cut"
+                else:
+                    general = solve_general(A, b)
+                    want += [0] if general is None else [1] + [v for c in general[0] for v in flat(c)]
+                    if general is not None:
+                        self.assertEqual(general[1], basis)
+            elif name == "par":
+                ka, kb = args[0], args[1]
+                cells = [from_ratio(args[i], args[i + 1]) for i in range(2, len(args), 2)]
+                a, b = cells[:ka], cells[ka:]
+                quo, rem = poly_divmod(a, b)
+                polys = [poly_add(a, b), poly_sub(a, b), poly_mul(a, b), poly_derivative(a), poly_gcd(a, b), quo, rem]
+                want = []
+                for poly in polys:
+                    want += [len(poly)] + [v for c in poly for v in flat(c)]
+                want += [0]
+                if got[-1] == -1:                  # the range ended: what was printed before must still agree
+                    got, name = got[:-1], "par-cut"
+                    want = want[:len(got)]
+            elif name == "stu":
+                k, d = args[0], args[1]
+                coeffs = [from_ratio(w, d) for w in args[2:2 + k]]
+                lo, hi = from_ratio(args[2 + k], args[3 + k]), from_ratio(args[4 + k], args[5 + k])
+                want = [poly_count_real_roots(coeffs), poly_count_real_roots(coeffs, lo, hi)]
+                if got[2] == -1:                   # the range ended while the roots were being isolated
+                    got, name = got[:2], "stu-cut"
+                else:
+                    cut = _isolate(poly_sturm_chain(coeffs))
+                    want += [len(cut)] + [v for a, b in cut for v in a + b]
+                    self.assertEqual(len(cut), want[0])
             else:
                 self.fail("unknown vector: " + line)
+            seen[name] = seen.get(name, 0) + 1
             self.assertEqual(got, want, line)
-        for name in list(BINARY) + ["cmp", "abs", "flo", "pow", "exp", "fac", "lin", "pol"]:
+        for name in list(BINARY) + ["cmp", "abs", "flo", "pow", "exp", "fac", "lin", "pol", "rnk", "par", "stu"]:
             self.assertGreater(seen.get(name, 0), 200, name)
 
 
