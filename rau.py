@@ -44,6 +44,21 @@ Version 1.3.  Additions with respect to 1.2, likewise outside the paper:
     them runs the Euclidean algorithm on the two evaluated integers, a
     fourth place where exact integer division occurs.
 
+Version 1.4.  Additions with respect to 1.3, likewise outside the paper;
+they bring the module level with the demonstration page:
+  * frac_abs, frac_floor, frac_ceil, frac_min, frac_max, frac_gcd and
+    frac_lcm; frac_sum and frac_prod over an iterable of fractions;
+  * expansion writes a fraction out in a base, with its repeating block;
+  * factorize, frac_factors and is_probable_prime give prime factors by
+    trial division;
+  * solve_linear, determinant and inverse carry out Gaussian elimination
+    with the operations of Algorithm 3;
+  * poly_eval evaluates a polynomial by Horner's scheme and
+    poly_rational_roots finds its rational roots with their multiplicities.
+These work on the evaluated integers wherever the page does (floor, long
+division, trial division), which adds further exact integer divisions; there
+is still no floating-point operation in the module.
+
 Supplementary Material S1.  Requires Python >= 3.8; no dependencies.
 """
 
@@ -476,6 +491,347 @@ def frac_div_opt(X, Y):
     if value(Y[0]) == 0:
         raise ZeroDivisionError("division by a zero-valued register fraction")
     return frac_mul_opt(X, (Y[1], Y[0]))
+
+
+# --------------------------------------------------------------------------
+# Applications (version 1.4; interface code, not described in the paper)
+# --------------------------------------------------------------------------
+# Everything in this section is built from the four operations of
+# Algorithm 3 and the order relation, or works on the two integers of a
+# reduced fraction.  It is what the demonstration page offers beyond the
+# paper.  Results are register fractions in normal form unless stated.
+
+_ZERO = (canonicalize(0), canonicalize(1))
+_ONE = (canonicalize(1), canonicalize(1))
+
+def _is_int(n):
+    return isinstance(n, int) and not isinstance(n, bool)
+
+# ---- functions that stay inside the rationals ----------------------------
+
+def frac_abs(X):
+    """The absolute value of an admissible fraction."""
+    p, q = to_ratio(X)
+    return (canonicalize(abs(p)), canonicalize(q))
+
+def frac_floor(X):
+    """The largest integer not above X, as a Python int."""
+    p, q = to_ratio(X)                # q > 0
+    return p // q
+
+def frac_ceil(X):
+    """The smallest integer not below X, as a Python int."""
+    p, q = to_ratio(X)
+    return -((-p) // q)
+
+def frac_min(X, Y, *more):
+    """The smallest of two or more admissible fractions, by frac_cmp."""
+    best = X
+    for Z in (Y,) + more:
+        if frac_cmp(Z, best) < 0:
+            best = Z
+    return reduce_fraction(best[0], best[1])
+
+def frac_max(X, Y, *more):
+    """The largest of two or more admissible fractions, by frac_cmp."""
+    best = X
+    for Z in (Y,) + more:
+        if frac_cmp(Z, best) > 0:
+            best = Z
+    return reduce_fraction(best[0], best[1])
+
+def frac_gcd(X, Y, *more):
+    """The largest fraction of which every argument is a whole multiple.
+
+    gcd(p1/q1, p2/q2) = gcd(p1 q2, p2 q1) / (q1 q2); for integers this is
+    the usual greatest common divisor.  The result is never negative, and
+    it is zero only when every argument is zero.
+    """
+    p, q = to_ratio(X)
+    for Z in (Y,) + more:
+        p2, q2 = to_ratio(Z)
+        p, q = to_ratio(from_ratio(_gcd(p * q2, p2 * q), q * q2))
+    return from_ratio_reduced(abs(p), q)
+
+def frac_lcm(X, Y, *more):
+    """The smallest non-negative fraction that is a whole multiple of every
+    argument: lcm(p1/q1, p2/q2) = lcm(p1 q2, p2 q1) / (q1 q2).  It is zero
+    as soon as one argument is zero."""
+    p, q = to_ratio(X)
+    for Z in (Y,) + more:
+        p2, q2 = to_ratio(Z)
+        x, y = abs(p * q2), abs(p2 * q)
+        g = _gcd(x, y)
+        p, q = to_ratio(from_ratio(0 if g == 0 else x // g * y, q * q2))
+    return from_ratio_reduced(abs(p), q)
+
+def frac_sum(terms):
+    """The sum of an iterable of admissible fractions; 0/1 when it is empty.
+    Every addition is frac_add, formula (7a) followed by the reduction."""
+    R = _ZERO
+    for X in terms:
+        R = frac_add(R, X)
+    return R
+
+def frac_prod(terms):
+    """The product of an iterable of admissible fractions; 1/1 when it is
+    empty.  Every multiplication is frac_mul, formula (7c) and reduction."""
+    R = _ONE
+    for X in terms:
+        R = frac_mul(R, X)
+    return R
+
+# ---- a fraction written out in a base ------------------------------------
+
+def expansion(X, base=10, limit=4000):
+    """The digits of an admissible fraction in the given base, by long
+    division of its two integers.
+
+    Returns (negative, whole, digits, period): the sign, the integer part of
+    the absolute value, the digits after the point as a list of ints, and
+    the number of digits at the end of that list which repeat for ever.
+    period is 0 when the expansion ends, and None when no repetition was
+    found within limit digits (the list then holds the first limit digits).
+    expansion(from_ratio(1, 6)) is (False, 0, [1, 6], 1), that is 0.1(6).
+    """
+    if not _is_int(base) or base < 2:
+        raise ValueError("the base must be an int, at least 2")
+    p, q = to_ratio(X)
+    negative, p = p < 0, abs(p)
+    whole, r = divmod(p, q)
+    digits, seen = [], {}
+    while r and r not in seen and len(digits) < limit:
+        seen[r] = len(digits)
+        d, r = divmod(r * base, q)
+        digits.append(d)
+    period = 0 if r == 0 else len(digits) - seen[r] if r in seen else None
+    return negative, whole, digits, period
+
+# ---- prime factors -------------------------------------------------------
+
+_MR_BASES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41)
+
+def is_probable_prime(n):
+    """Miller-Rabin test with the first thirteen primes as bases.  The
+    answer is proved for n < 3 317 044 064 679 887 385 961 981; above that
+    a True is a prime with overwhelming probability, and a False is certain."""
+    if n < 2:
+        return False
+    for p in _MR_BASES:
+        if n % p == 0:
+            return n == p
+    d, s = n - 1, 0
+    while d % 2 == 0:
+        d //= 2; s += 1
+    for a in _MR_BASES:
+        x = pow(a, d, n)
+        if x == 1 or x == n - 1:
+            continue
+        for _ in range(s - 1):
+            x = x * x % n
+            if x == n - 1:
+                break
+        else:
+            return False
+    return True
+
+def factorize(n, bound=1000000):
+    """Prime factors of an integer n >= 1 by trial division up to bound.
+
+    Returns (factors, rest): factors is a list of (prime, exponent) in
+    increasing order of the primes, and rest is 1, or a composite number
+    that trial division up to bound did not split.  n is always the
+    product of the prime powers and rest.
+    """
+    if not _is_int(n) or n < 1:
+        raise ValueError("factorize needs an int, at least 1")
+    factors, d = [], 2
+    while d * d <= n and d <= bound:
+        if n % d == 0:
+            e = 0
+            while n % d == 0:
+                n //= d; e += 1
+            factors.append((d, e))
+        d += 1 if d == 2 else 2
+    if n == 1:
+        return factors, 1
+    if d * d > n or is_probable_prime(n):
+        factors.append((n, 1))
+        return factors, 1
+    return factors, n
+
+def frac_factors(X, bound=1000000):
+    """The prime factorisation of a fraction of non-zero value.
+
+    Returns (sign, factors, rest): factors is a list of (prime, exponent)
+    with negative exponents for the primes of the denominator, and rest is
+    the pair of unsplit composites left in numerator and denominator, (1, 1)
+    when the factorisation is complete.  32/243 gives (1, [(2, 5), (3, -5)],
+    (1, 1)).
+    """
+    p, q = to_ratio(X)
+    if p == 0:
+        raise ValueError("zero has no prime factorisation")
+    top, rest_p = factorize(abs(p), bound)
+    low, rest_q = factorize(q, bound)
+    factors = sorted(top + [(prime, -e) for prime, e in low])
+    return (1 if p > 0 else -1), factors, (rest_p, rest_q)
+
+# ---- linear systems, determinants and inverses ---------------------------
+
+def _eliminate(M, n):
+    """Gauss-Jordan elimination, in place, on the rows of M (lists of
+    register fractions with at least n entries): the first n columns become
+    the identity matrix.  Returns the determinant of that n x n block, or
+    None when it is singular.
+
+    A pivot is the first entry of its column whose value is not zero; with
+    exact arithmetic no larger one is needed.  The determinant is the
+    product of the pivots, negated once for every exchange of rows.
+    """
+    det, odd = _ONE, False
+    for k in range(n):
+        pr = next((i for i in range(k, n) if value(M[i][k][0]) != 0), None)
+        if pr is None:
+            return None
+        if pr != k:
+            M[k], M[pr] = M[pr], M[k]
+            odd = not odd
+        piv = M[k][k]
+        det = frac_mul(det, piv)
+        M[k] = [frac_div(c, piv) for c in M[k]]
+        for i in range(n):
+            if i != k and value(M[i][k][0]) != 0:
+                f = M[i][k]
+                M[i] = [frac_sub(c, frac_mul(f, m)) for c, m in zip(M[i], M[k])]
+    return frac_sub(_ZERO, det) if odd else det
+
+def _square(A):
+    rows = [[reduce_fraction(c[0], c[1]) for c in row] for row in A]
+    if not rows or any(len(row) != len(rows) for row in rows):
+        raise ValueError("a square matrix is needed: n rows of n register fractions")
+    return rows
+
+def solve_linear(A, b):
+    """The solution x of A x = b as a list of register fractions.
+
+    A is a list of n rows of n admissible fractions and b a list of n.
+    Every operation of the elimination is one of Algorithm 3, so the
+    solution is exact.  ValueError when A is singular: the system then has
+    either no solution or infinitely many.
+    """
+    M = _square(A)
+    b = [reduce_fraction(c[0], c[1]) for c in b]
+    if len(b) != len(M):
+        raise ValueError("the right-hand side needs one entry for every row")
+    M = [row + [c] for row, c in zip(M, b)]
+    if _eliminate(M, len(M)) is None:
+        raise ValueError("the matrix is singular")
+    return [row[-1] for row in M]
+
+def determinant(A):
+    """The determinant of a square matrix of admissible fractions.  A
+    singular matrix gives 0/1, and this is certain: a pivot has the value
+    zero exactly or not at all."""
+    M = _square(A)
+    det = _eliminate(M, len(M))
+    return _ZERO if det is None else det
+
+def inverse(A):
+    """The inverse of a square matrix of admissible fractions, as a list of
+    rows.  ValueError when the matrix is singular."""
+    M = _square(A)
+    n = len(M)
+    M = [row + [_ONE if i == j else _ZERO for j in range(n)] for i, row in enumerate(M)]
+    if _eliminate(M, n) is None:
+        raise ValueError("the matrix is singular")
+    return [row[n:] for row in M]
+
+# ---- polynomials ---------------------------------------------------------
+# A polynomial is the list of its coefficients, register fractions, from the
+# highest power down: [2, -3, -11, 6] stands for 2x^3 - 3x^2 - 11x + 6.
+
+def _horner(coeffs, x):
+    """The running values of Horner's scheme; the last one is p(x), and the
+    ones before it are the coefficients of the quotient by (x - x0)."""
+    rows = [reduce_fraction(coeffs[0][0], coeffs[0][1])]
+    for c in coeffs[1:]:
+        rows.append(frac_add(frac_mul(rows[-1], x), c))
+    return rows
+
+def poly_eval(coeffs, x):
+    """p(x) by Horner's scheme: one frac_mul and one frac_add for each
+    coefficient after the first."""
+    coeffs = list(coeffs)
+    if not coeffs:
+        raise ValueError("a polynomial needs at least one coefficient")
+    return _horner(coeffs, x)[-1]
+
+def _whole(ratios):
+    """Integers proportional to the given ratios, without a common divisor."""
+    L = 1
+    for _, q in ratios:
+        L = L // _gcd(L, q) * q
+    ints = [p * (L // q) for p, q in ratios]
+    g = 0
+    for v in ints:
+        g = _gcd(g, v)
+    return [v // g for v in ints] if g else ints
+
+def _divisors(n):
+    factors, rest = factorize(n)
+    if rest != 1:
+        raise ValueError("a coefficient is too large to be split into prime factors")
+    out = [1]
+    for p, e in factors:
+        out = [d * p ** i for i in range(e + 1) for d in out]
+    return sorted(out)
+
+def poly_rational_roots(coeffs):
+    """Every rational root of a polynomial, with its multiplicity.
+
+    Returns (roots, rest).  roots is a list of (X, m): a root as a register
+    fraction in normal form and its multiplicity.  rest is the factor that
+    is left once the roots are divided out, as a list of integers without a
+    common divisor and with a positive leading one, highest power first; it
+    has no rational root, and it is [1] when the polynomial splits into
+    linear factors over the rationals.
+
+    Once the coefficients are made whole, a root p/q in lowest terms has p
+    dividing the constant term and q dividing the leading coefficient.
+    Every such candidate is tried by Horner's scheme; it is a root exactly
+    when the value is zero, and a root found is divided out and tried again.
+    """
+    ints = _whole([to_ratio(c) for c in coeffs])
+    while len(ints) > 1 and ints[0] == 0:
+        ints = ints[1:]                # leading zeros carry no degree
+    if not ints or ints[0] == 0:
+        raise ValueError("the zero polynomial has every number as a root")
+    roots, zero = [], 0
+    while len(ints) > 1 and ints[-1] == 0:
+        ints = ints[:-1]; zero += 1
+    if zero:
+        roots.append((_ZERO, zero))
+    cur = [from_ratio(v, 1) for v in ints]
+    if len(ints) > 1:
+        for p in _divisors(abs(ints[-1])):
+            for q in _divisors(abs(ints[0])):
+                if _gcd(p, q) != 1:
+                    continue
+                for sp in (p, -p):
+                    x, m = from_ratio(sp, q), 0
+                    while len(cur) > 1:
+                        rows = _horner(cur, x)
+                        if value(rows[-1][0]) != 0:
+                            break
+                        m += 1
+                        cur = rows[:-1]
+                    if m:
+                        roots.append((x, m))
+    rest = _whole([to_ratio(c) for c in cur])
+    if rest[0] < 0:
+        rest = [-v for v in rest]
+    return roots, rest
 
 
 if __name__ == "__main__":

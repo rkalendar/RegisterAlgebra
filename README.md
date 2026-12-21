@@ -114,6 +114,10 @@ integer* is a tuple `(a, b)`; a *register fraction* is a tuple of two of them.
 | Constructors | `from_int`, `from_ratio`, `from_ratio_reduced`, `as_ratio`, `to_ratio` | Interface code, not part of the operation set. `from_ratio` encodes verbatim (unreduced); `from_ratio_reduced` returns normal form, like `Fraction(p, q)` |
 | Decimal input | `from_decimal`, `decimal_to_ratio`, `simplest_between` | Interface code, added in release 1.2.0 and not part of the paper. Reads a decimal string as a ratio of integers; see [Decimal input](#decimal-input) |
 | Continued fractions | `continued_fraction`, `convergents`, `from_continued_fraction` | Interface code, added in release 1.3.0 and not part of the paper. `continued_fraction(from_ratio(355, 113))` is `[3, 7, 16]`, and `convergents([3, 7, 16])` is `[(3, 1), (22, 7), (355, 113)]` |
+| Functions | `frac_abs`, `frac_floor`, `frac_ceil`, `frac_min`, `frac_max`, `frac_gcd`, `frac_lcm`, `frac_sum`, `frac_prod` | Interface code, added in release 1.4.0 and not part of the paper, as are the rows below. `frac_floor` and `frac_ceil` return a Python `int`. `frac_gcd(1/2, 1/3)` is 1/6, the largest fraction of which both are whole multiples. `frac_sum` and `frac_prod` fold an iterable with `frac_add` and `frac_mul` |
+| Written out | `expansion`, `factorize`, `frac_factors`, `is_probable_prime` | `expansion(from_ratio(1, 6))` is `(False, 0, [1, 6], 1)`, that is 0.1(6); any base from 2 up. `factorize` is trial division up to a bound and returns the prime powers with whatever composite is left unsplit |
+| Linear algebra | `solve_linear`, `determinant`, `inverse` | Gauss–Jordan elimination, every step an operation of Algorithm 3. A singular matrix has determinant 0/1 exactly; `solve_linear` and `inverse` then raise `ValueError` |
+| Polynomials | `poly_eval`, `poly_rational_roots` | Coefficients from the highest power down. `poly_eval` is Horner's scheme; `poly_rational_roots` returns every rational root with its multiplicity and the factor that is left |
 
 ## Decimal input
 
@@ -387,17 +391,18 @@ Software (version 1.1.0, GitHub release `v.1.1.0`):
 The DOI above identifies version 1.1.0, the version described in the revised
 manuscript; cite it for anything the paper reports. For the additions listed
 below, cite the version that contains them, by the DOI given in the table. The
-latest is version 1.3.0 (GitHub release `v1.3.0`):
+latest is version 1.4.0 (GitHub release `v1.4.0`):
 
 > Kalendar, R. (2026). *RegisterAlgebra: reference implementation of exact
-> register arithmetic* (Version 1.3.0) [Computer software]. Zenodo.
-> https://doi.org/10.5281/zenodo.25475297
+> register arithmetic* (Version 1.4.0) [Computer software]. Zenodo.
+> https://doi.org/10.5281/zenodo.21630724
 
 https://doi.org/10.5281/zenodo.21630724 stands for all versions and resolves to
 the latest one.
 
 | Version | Released | DOI | What changed |
 | --- | --- | --- | --- |
+| 1.4.0 | 2026-12-21 | [10.5281/zenodo.21630724](https://doi.org/10.5281/zenodo.21630724) (all versions) | Algorithms 1–3 unchanged. Added to `rau.py`, so that it is level with the demonstration page: the functions `frac_abs`, `frac_floor`, `frac_ceil`, `frac_min`, `frac_max`, `frac_gcd`, `frac_lcm`, `frac_sum` and `frac_prod`; `expansion` in any base; prime factors; `solve_linear`, `determinant` and `inverse`; `poly_eval` and `poly_rational_roots`. The [demonstration page](#the-demonstration-page) gained binary and hexadecimal expansions, prime factors, functions, sums and products, a chart of register length, linear systems with determinant and inverse, polynomials, and a dark theme |
 | 1.3.0 | 2026-12-21 | [10.5281/zenodo.25475297](https://doi.org/10.5281/zenodo.25475297) | Algorithms 1–3 unchanged. Added: `frac_pow`; `continued_fraction`, `convergents` and `from_continued_fraction`. The [demonstration page](#the-demonstration-page) gained whole powers, variables and comparisons inside an expression, the continued fraction, mixed number and unit fractions of a result, the list of earlier expressions, and the trace as text or LaTeX |
 | 1.2.0 | 2026-12-21 | [10.5281/zenodo.25473950](https://doi.org/10.5281/zenodo.25473950) | Algorithms 1–3 unchanged. Added: the [decimal reader](#decimal-input), including repeating decimals; `frac_cmp`; the shift-and-mask and machine-word variants of [Beyond the paper](#beyond-the-paper-shifts-masks-and-machine-words). The [demonstration page](#the-demonstration-page) gained decimal input, expressions, comparison, written-out results and example links |
 | 1.1.0 | 2026-11-22 | [10.5281/zenodo.24434511](https://doi.org/10.5281/zenodo.24434511) | The version described in the revised manuscript: admissibility by value, normalisation in register space, explicit invariants |
