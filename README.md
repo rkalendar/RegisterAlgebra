@@ -107,11 +107,11 @@ integer* is a tuple `(a, b)`; a *register fraction* is a tuple of two of them.
 | Integers (Algorithm 1) | `value`, `canonicalize`, `reg_add`, `reg_sub`, `reg_mul` | Formulas (1), (3)–(5); thirteen lines in total. `reg_mul` returns the raw, generally non-canonical product |
 | Normalisation (Algorithm 2) | `normalize`, `reg_mul_norm`, `gcd`, `reduce_fraction`, `is_admissible`, `is_normal` | `normalize` works in register space, formula (3d), without evaluating the pair; `reduce_fraction` evaluates the pair, strictly for cancellation, and rejects zero-valued denominators |
 | Rationals (Algorithm 3) | `frac_add`, `frac_sub`, `frac_mul`, `frac_div`, `frac_eq` | Formulas (6b), (7a)–(7d); any admissible operands in, normal form out |
-| Order | `frac_cmp` | Added after release 1.1.0. Returns −1, 0 or 1 from the two cross-products of (6b); no quotient is formed and nothing is reduced. Denominators of negative value are allowed |
+| Order | `frac_cmp` | Added in release 1.2.0. Returns −1, 0 or 1 from the two cross-products of (6b); no quotient is formed and nothing is reduced. Denominators of negative value are allowed |
 | Lazy variants | `frac_add_lazy`, `frac_sub_lazy`, `frac_mul_lazy`, `frac_div_lazy` | The same formulas without reduction — the growth studied by `e4`; zero-valued denominators and zero divisors are rejected here too |
 | Classical variants (Section 11.4) | `frac_add_opt`, `frac_sub_opt`, `frac_mul_opt`, `frac_div_opt` | Decode the registers, run Knuth's algorithm with input-side cancellation on plain integers, re-encode. They do **not** execute formulas (7a)–(7d) and require operands in normal form |
 | Constructors | `from_int`, `from_ratio`, `from_ratio_reduced`, `as_ratio`, `to_ratio` | Interface code, not part of the operation set. `from_ratio` encodes verbatim (unreduced); `from_ratio_reduced` returns normal form, like `Fraction(p, q)` |
-| Decimal input | `from_decimal`, `decimal_to_ratio`, `simplest_between` | Interface code, added after release 1.1.0 and not part of the paper. Reads a decimal string as a ratio of integers; see [Decimal input](#decimal-input) |
+| Decimal input | `from_decimal`, `decimal_to_ratio`, `simplest_between` | Interface code, added in release 1.2.0 and not part of the paper. Reads a decimal string as a ratio of integers; see [Decimal input](#decimal-input) |
 
 ## Decimal input
 
@@ -231,8 +231,8 @@ records the machine on which it was produced.
 
 ## Beyond the paper: shifts, masks and machine words
 
-The files in this section were added after release 1.1.0. They are not part of
-the manuscript and not in the archived version: every number in the paper comes
+The files in this section were added in release 1.2.0. They are not part of
+the manuscript and not in the archive of version 1.1.0: every number in the paper comes
 from `rau.py` and `reproduce_results.py`, and Algorithms 1–3 in `rau.py` are
 unchanged (the only addition there is the [decimal reader](#decimal-input)). They answer
 a follow-up question: how much do bit operations help, and can a register
@@ -339,8 +339,16 @@ Software (version 1.1.0, GitHub release `v.1.1.0`):
 > https://doi.org/10.5281/zenodo.24434511
 
 The DOI above identifies version 1.1.0, the version described in the revised
-manuscript. Version 1.0.0 is archived at
-https://doi.org/10.5281/zenodo.21630725. Releases are also preserved in
+manuscript; cite it for anything the paper reports. Version 1.0.0 is archived at
+https://doi.org/10.5281/zenodo.21630725.
+
+| Version | Released | What changed |
+| --- | --- | --- |
+| 1.2.0 | 2026-12-21 | Algorithms 1–3 unchanged. Added: the [decimal reader](#decimal-input), including repeating decimals; `frac_cmp`; the shift-and-mask and machine-word variants of [Beyond the paper](#beyond-the-paper-shifts-masks-and-machine-words). The [demonstration page](#the-demonstration-page) gained decimal input, expressions, comparison, written-out results and example links |
+| 1.1.0 | 2026-11-22 | The version described in the revised manuscript: admissibility by value, normalisation in register space, explicit invariants |
+| 1.0.0 | 2026-07-27 | First archived version |
+
+Releases are also preserved in
 [Software Heritage](https://archive.softwareheritage.org/).
 
 ## License
