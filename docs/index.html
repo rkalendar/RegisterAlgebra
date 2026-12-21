@@ -132,6 +132,10 @@
   .export{display:block;width:100%;box-sizing:border-box;margin:0 0 1.2rem;font-family:var(--mono);font-size:.8rem;line-height:1.5;
     color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:2px;padding:.7rem .8rem;resize:vertical}
   .export[hidden]{display:none}
+  .matwrap{overflow-x:auto;max-width:100%}
+  .mat{border-collapse:collapse;font-family:var(--mono);font-size:.84rem}
+  .mat td{padding:.14rem .6rem;text-align:right;white-space:nowrap}
+  .mat td.rhs{border-left:1px solid var(--rule)}
 
   /* ---------- panels ---------- */
   /* a pair of long registers does not wrap: it scrolls inside its panel instead of widening the page */
@@ -288,8 +292,8 @@
 <section>
   <div class="sec-head"><h2>Chain the operations</h2><span class="ref">§8 algorithm 3, step after step</span></div>
   <p class="sec-lede">A whole expression can be evaluated in one go. Each operation is carried out by Algorithm 3, and its reduced result, still a register fraction, is the operand of the next one; nothing is rounded between the steps. Write + − × ÷ (or * and /) and brackets, and ^ for a power with a whole exponent, as in (2/3)^5 or 2^-3; a power is computed by repeated squaring, every product by Algorithm 3. A number may be an integer, a fraction such as 3/4, or a decimal, which is read as the setting above prescribes; 0.1(6) is accepted here too. Copy link puts the example into the address of the page, so that it can be passed on.</p>
-  <p class="sec-lede">Under the exact value the page writes it out in other forms, all obtained from the two integers once the computation is over: as a decimal, as a continued fraction with its convergents, and as a sum of unit fractions. It also repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
-  <p class="sec-lede">A value can be given a name and used again, as in a = 1/3; a + a × 2. The parts are separated by semicolons and the last one gives the result. The last part may also be a comparison, such as 1/3 + 1/6 = 1/2 or 22/7 &gt; 3.14159: it is settled by cross-multiplication, as in the section above, and answered true or false. To compare a lone variable write ==, since a = … sets it. The expressions evaluated during a visit are listed under the field, and a click puts one back. Copy as text and Copy as LaTeX give the whole trace in a form that can be pasted into a note or a paper.</p>
+  <p class="sec-lede">Under the exact value the page writes it out in other forms, all obtained from the two integers once the computation is over: as a decimal, in binary and in hexadecimal, as a continued fraction with its convergents, and as a sum of unit fractions. It also repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
+  <p class="sec-lede">A value can be given a name and used again, as in a = 1/3; a + a × 2. The parts are separated by semicolons and the last one gives the result. The last part may also be a comparison, such as 1/3 + 1/6 = 1/2 or 22/7 &gt; 3.14159: it is settled by cross-multiplication, as in the section above, and answered true or false. To compare a lone variable write ==, since a = … sets it. The expressions evaluated during a visit are listed under the field, and a click puts one back. Copy as text and Copy as LaTeX give the whole trace in a form that can be pasted into a note or a paper. The chart under the trace follows the length of the registers from step to step, with the reduction and without it.</p>
 
   <div class="controls">
     <div class="field wide">
@@ -308,6 +312,31 @@
 
   <div class="panel" id="ex-out"></div>
   <div class="tally" id="ex-tally"></div>
+  <div id="ex-growth" style="margin-top:1.4rem"></div>
+</section>
+
+<section>
+  <div class="sec-head"><h2>Solve a linear system</h2><span class="ref">beyond the paper: elimination by algorithm 3</span></div>
+  <p class="sec-lede">Gaussian elimination is the four operations repeated, so Algorithm 3 solves a system of linear equations exactly. Write one equation per line: the coefficients, then the right-hand side, separated by spaces; a bar before the right-hand side is optional. An entry may be an integer, a fraction or a decimal, and there may be up to eight unknowns.</p>
+  <p class="sec-lede">The same elimination, with the same pivots, is repeated in double precision. On a well-behaved system the two agree to the last digit or nearly so. On the Hilbert matrix, whose entries are 1/(i + j − 1), floating point loses digits with every unknown added, and the exact answer loses none. A system without a unique solution is recognised with certainty, because a pivot has the value zero exactly or not at all.</p>
+
+  <div class="controls">
+    <div class="field">
+      <label for="lin-ex">Example</label>
+      <select id="lin-ex">
+        <option value="small">Three equations</option>
+        <option value="h4">Hilbert matrix, 4 × 4</option>
+        <option value="h8">Hilbert matrix, 8 × 8</option>
+        <option value="sing">A singular system</option>
+      </select>
+    </div>
+    <button id="lin-go" type="button">Solve</button>
+  </div>
+  <textarea class="export" id="lin-in" rows="5" spellcheck="false" autocomplete="off" aria-label="The system, one equation per line"></textarea>
+  <p class="err" id="lin-err" role="status"></p>
+
+  <div class="panel" id="lin-out"></div>
+  <div class="tally" id="lin-tally"></div>
 </section>
 
 <section>
@@ -584,14 +613,14 @@ function ratioHTML(X){
    long division of two integers after the computation is over; the double-precision
    value is computed separately, in the browser's binary64, and only compared. */
 const TEN = 10n;
-function decimalExpansion(p, q, maxDigits = 4000){          // q > 0
+function decimalExpansion(p, q, maxDigits = 4000, base = TEN){   // q > 0; the digits of p/q in the given base
   const neg = p < ZERO, a = neg ? -p : p;
   const ip = a / q; let r = a % q;
   const seen = new Map(); let digits = "", start = -1;
   while (r !== ZERO && digits.length < maxDigits){
     if (seen.has(r)){ start = seen.get(r); break; }         // the remainder came back: a period
     seen.set(r, digits.length);
-    r *= TEN; digits += (r / q).toString(); r %= q;
+    r *= base; digits += (r / q).toString(Number(base)); r %= q;
   }
   if (r !== ZERO && start < 0 && seen.has(r)) start = seen.get(r);
   return {neg, ip, digits, start, done: r === ZERO || start >= 0};
@@ -728,9 +757,10 @@ function doubleHTML(p, q, x){
 }
 const FLOAT_OP = {add:(a, b) => a + b, sub:(a, b) => a - b, mul:(a, b) => a * b, div:(a, b) => a / b};
 const writtenRows = (p, q, x) =>
-  [["as a mixed number", mixedHTML(p, q)], ["as a decimal", decimalHTML(p, q)], ["as a continued fraction", cfHTML(p, q)],
+  [["as a mixed number", mixedHTML(p, q)], ["as a decimal", decimalHTML(p, q)],
+   ["in binary", radixHTML(p, q, 2)], ["in hexadecimal", radixHTML(p, q, 16)], ["as a continued fraction", cfHTML(p, q)],
    ["as unit fractions", unitHTML(p, q)], ["in double precision", doubleHTML(p, q, x)]].filter(r => r[1] !== null);
-const WRITTEN_NOTE = "These forms are derived from the two integers of the result after the computation is over. The decimal is their long division. The continued fraction is the record of the Euclidean algorithm on them, and its convergents are the best approximations by fractions of smaller denominator, the ones the reading of a decimal chooses from. The unit fractions are the greedy expansion: the largest one that fits is taken each time. The double-precision line repeats the computation in binary floating point, each operand first rounded to the nearest double, and states exactly how far the outcome lies from the value above.";
+const WRITTEN_NOTE = "These forms are derived from the two integers of the result after the computation is over. The decimal is their long division, and so are the binary and hexadecimal lines, with 2 or 16 in place of 10. A double keeps 53 significant bits of the binary line, so a value whose binary digits never end, such as 1/10, cannot be stored exactly. The continued fraction is the record of the Euclidean algorithm on them, and its convergents are the best approximations by fractions of smaller denominator, the ones the reading of a decimal chooses from. The unit fractions are the greedy expansion: the largest one that fits is taken each time. The double-precision line repeats the computation in binary floating point, each operand first rounded to the nearest double, and states exactly how far the outcome lies from the value above.";
 function writtenOutHTML(p, q, x){
   const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span class='reg wrapok'>" + v + "</span></div>";
   return "<div class='step'><div class='step-title'>The same value, written out</div><div class='step-rows'>" +
@@ -894,18 +924,19 @@ function evalExpr(text, mode){
       const inp = parseInput(n.num, mode);
       if (inp.dec && !decs.some(d => d.text === inp.text)) decs.push(inp);
       const r = toRatio(inp.X);
-      return {X:inp.X, d:nearestDouble(r[0], r[1]), r, label:plainRatio(r), txt:fullRatio(r)};
+      return {X:inp.X, Z:inp.X, d:nearestDouble(r[0], r[1]), r, label:plainRatio(r), txt:fullRatio(r)};
     }
     if (n.v !== undefined){
       const e = env.get(n.v);
       if (!e) throw new Error("The variable “" + n.v + "” has no value yet. Set it first, as in " + n.v + " = 1/3; " + n.v + " + 1.");
-      return {X:e.X, d:e.d, r:e.r, label:"<span class='dim'>" + esc(n.v) + " =</span> " + plainRatio(e.r), txt:n.v + " = " + fullRatio(e.r)};
+      return {X:e.X, Z:e.Z, d:e.d, r:e.r, label:"<span class='dim'>" + esc(n.v) + " =</span> " + plainRatio(e.r), txt:n.v + " = " + fullRatio(e.r)};
     }
     const L = walk(n.L), R = walk(n.R);
-    const done = (X, d) => {
-      const r = toRatio(X);
+    const done = (X, d, Z) => {
+      const r = toRatio(X), s = steps[steps.length - 1];
+      s.bits = fracBits(X); s.lazyBits = Z ? fracBits(Z) : null;
       log.push({step:steps.length - 1});
-      return {X, d, r, label:"<span class='dim'>step " + steps.length + ":</span> " + ratioHTML(X), txt:"step " + steps.length + ": " + fullRatio(r)};
+      return {X, Z, d, r, label:"<span class='dim'>step " + steps.length + ":</span> " + ratioHTML(X), txt:"step " + steps.length + ": " + fullRatio(r)};
     };
     if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable.");
     if (n.op === "pow"){
@@ -916,13 +947,13 @@ function evalExpr(text, mode){
       try{ o = tracedPow(L.X, ep, t); }
       catch(e){ throw new Error(e.message === ZERO_DIV ? "Division by zero in step " + (steps.length + 1) + ": a negative power of zero." : e.message); }
       steps.push({op:"pow", L, R, n:ep, sq:o.sq, mu:o.mu, res:o.R});
-      return done(o.R, Math.pow(L.d, Number(ep)));
+      return done(o.R, Math.pow(L.d, Number(ep)), lazyOp("pow", L.Z, null, ep));
     }
     if (n.op === "div" && value(R.X[0]) === ZERO)
       throw new Error("Division by zero in step " + (steps.length + 1) + ": the divisor has value zero.");
     const o = tracedOp(n.op, L.X, R.X, t);
     steps.push({op:n.op, L, R, raw:o.raw, res:o.R});
-    return done(o.R, FLOAT_OP[n.op](L.d, R.d));
+    return done(o.R, FLOAT_OP[n.op](L.d, R.d), lazyOp(n.op, L.Z, R.Z));
   }
   let top = null, cmp = null;
   for (const st of prog){
@@ -974,8 +1005,9 @@ function runExpr(record){
   lastExpr = null;
   let r;
   try{ r = evalExpr(document.getElementById("ex-in").value, document.getElementById("decmode").value); }
-  catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
+  catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; document.getElementById("ex-growth").innerHTML = ""; return; }
   lastExpr = r;
+  document.getElementById("ex-growth").innerHTML = growthHTML(r.steps);
   if (record === true){
     const at = exprHistory.findIndex(h => h.text === r.text);
     if (at >= 0) exprHistory.splice(at, 1);
@@ -1126,6 +1158,214 @@ function loadFromLink(){
   if (LINK_OPS.includes(q.get("op"))) document.getElementById("op").value = q.get("op");
   put("fa", q.get("a"), 130); put("fb", q.get("b"), 130); put("ex-in", q.get("e"), 200);
   return q.has("e") ? "ex-in" : (q.has("a") || q.has("b")) ? "fa" : null;
+}
+
+/* ---------------- other bases ---------------- */
+/* p/q written in base 2 or 16 by the same long division as the decimal line */
+function radixHTML(p, q, base){
+  const SHOW = 60, e = decimalExpansion(p, q, 4000, BigInt(base));
+  const unit = base === 2 ? "bit" : "digit";
+  const plural = n => n.toLocaleString("en-US") + " " + unit + (n === 1 ? "" : "s");
+  let ip = e.ip.toString(base);
+  if (ip.length > 40) ip = ip.slice(0, 12) + "…" + ip.slice(-8) + " <span class='dim'>(" + plural(ip.length) + ")</span> ";
+  const head = (e.neg ? "-" : "") + ip;
+  if (!e.digits) return head;
+  if (e.start < 0 && e.done)
+    return e.digits.length <= SHOW
+      ? head + "." + e.digits
+      : head + "." + e.digits.slice(0, SHOW) + "… <span class='dim'>(ends after " + plural(e.digits.length) + ")</span>";
+  if (!e.done)
+    return head + "." + e.digits.slice(0, SHOW) + "… <span class='dim'>(no repetition within " + plural(e.digits.length) + ")</span>";
+  const pre = e.digits.slice(0, e.start), per = e.digits.slice(e.start);
+  if (e.digits.length <= SHOW)
+    return head + "." + pre + "(<span class='per'>" + per + "</span>) <span class='dim'>(the block in brackets, " + plural(per.length) + ", repeats for ever)</span>";
+  return head + "." + e.digits.slice(0, SHOW) + "… <span class='dim'>(a block of " + plural(per.length) + " repeats for ever)</span>";
+}
+
+/* ---------------- growth of the registers along an expression ---------------- */
+const GROWTH_CAP = 60000;                 // bits; past this the unreduced registers are not formed
+const fracBits = X => Math.max(bitsOf(X[0][0]), bitsOf(X[0][1]), bitsOf(X[1][0]), bitsOf(X[1][1]));
+/* the same operation by formulas (7a)-(7d) alone, on operands that were never reduced; null once too large */
+function lazyOp(op, A, B, n){
+  if (!A || (op !== "pow" && !B)) return null;
+  if (op === "pow"){
+    const an = n < ZERO ? -n : n;
+    if (an === ZERO) return fromRatio(ONE, ONE);
+    if (Number(an) * (fracBits(A) + 2) > GROWTH_CAP) return null;
+    const base = n < ZERO ? [A[1], A[0]] : A, bits = an.toString(2);
+    let R = base;
+    for (let i = 1; i < bits.length; i++){ R = fracMulLazy(R, R); if (bits[i] === "1") R = fracMulLazy(R, base); }
+    return R;
+  }
+  if (fracBits(A) + fracBits(B) + 4 > GROWTH_CAP) return null;
+  return op === "add" ? fracAddLazy(A, B) : op === "sub" ? fracSubLazy(A, B) : op === "mul" ? fracMulLazy(A, B) : fracDivLazy(A, B);
+}
+function growthHTML(steps){
+  if (!steps.length) return "";
+  const red = steps.map(s => s.bits), lazy = steps.map(s => s.lazyBits), last = steps.length - 1;
+  const note = lazy[last] === null
+    ? "Without reduction the registers pass " + GROWTH_CAP.toLocaleString("en-US") + " bits; they are not formed for the steps left without a point."
+    : lazy[last] + " bits without reduction against " + red[last] + " with it" + (red[last] ? ", a factor of " + (lazy[last] / red[last]).toFixed(1) : "") + ".";
+  const legend = "<div class='legend'>" +
+    "<span><span class='swatch' style='border-color:var(--base3)'></span>Formulas (7a)–(7d), no reduction</span>" +
+    "<span><span class='swatch' style='border-color:var(--base2)'></span>Algorithm 3, reduced after every step</span>" +
+    "<span>" + esc(note) + "</span></div>";
+  const cap = "<p class='step-note' style='margin:.7rem 0 0'>The length in bits of the longest of the four registers after each step. " +
+    "The unreduced fraction has the same value at every step; only its registers differ.</p>";
+  if (steps.length < 2) return legend + cap;
+  const W = 720, H = 220, L = 52, R = 14, T = 14, B = 30;
+  const maxY = Math.max(8, ...red, ...lazy.filter(v => v !== null));
+  const x = i => L + (W - L - R) * (i / last), y = v => T + (H - T - B) * (1 - v / maxY);
+  const path = arr => { let d = "", pen = false;
+    arr.forEach((v, i) => { if (v === null){ pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1) + " "; pen = true; });
+    return d.trim(); };
+  const dots = (arr, colour) => arr.map((v, i) => v === null ? "" :
+    "<circle cx='" + x(i).toFixed(1) + "' cy='" + y(v).toFixed(1) + "' r='3' style='fill:var(" + colour + ")'/>").join("");
+  let grid = "";
+  for (let s = 0; s <= 4; s++){
+    const gv = maxY * s / 4, gy = y(gv);
+    grid += "<line class='grid' x1='" + L + "' y1='" + gy.toFixed(1) + "' x2='" + (W - R) + "' y2='" + gy.toFixed(1) + "'/>" +
+            "<text class='tick' x='" + (L - 8) + "' y='" + (gy + 3).toFixed(1) + "' text-anchor='end'>" + Math.round(gv) + "</text>";
+  }
+  return "<div class='panel'><div class='chart-wrap'>" +
+    "<svg viewBox='0 0 " + W + " " + H + "' role='img' aria-label='Register length in bits after each step, with and without reduction'>" + grid +
+      "<line class='ax' x1='" + L + "' y1='" + T + "' x2='" + L + "' y2='" + (H - B) + "'/>" +
+      "<line class='ax' x1='" + L + "' y1='" + (H - B) + "' x2='" + (W - R) + "' y2='" + (H - B) + "'/>" +
+      "<text class='tick' x='" + L + "' y='" + (H - B + 16) + "'>step 1</text>" +
+      "<text class='tick' x='" + (W - R) + "' y='" + (H - B + 16) + "' text-anchor='end'>step " + steps.length + "</text>" +
+      "<text class='tick' x='" + (L + 6) + "' y='" + (T + 3) + "'>bits</text>" +
+      "<path class='plot-lazy' d='" + path(lazy) + "'/>" + "<path class='plot-red' d='" + path(red) + "'/>" +
+      dots(lazy, "--base3") + dots(red, "--base2") +
+    "</svg></div></div>" + legend + cap;
+}
+
+/* ---------------- linear systems ---------------- */
+const hilbert = n => Array.from({length:n}, (_, i) =>
+  Array.from({length:n}, (_, j) => i + j === 0 ? "1" : "1/" + (i + j + 1)).join(" ") + " | 1").join("\n");
+const LIN_EXAMPLES = {
+  small:"2 1 -1 | 8\n-3 -1 2 | -11\n-2 1 2 | -3",
+  h4:hilbert(4), h8:hilbert(8),
+  sing:"1 2 3 | 6\n4 5 6 | 15\n7 8 9 | 24"
+};
+const MAX_UNKNOWNS = 8;
+function parseSystem(text, mode){
+  const src = String(text);
+  if (src.length > 3000) throw new Error("Keep the system under 3,000 characters.");
+  const lines = src.split(/[\n;]/).map(l => l.replace(/\|/g, " ").trim()).filter(l => l);
+  if (!lines.length) throw new Error("Write one equation per line: the coefficients, then the right-hand side.");
+  if (lines.length > MAX_UNKNOWNS) throw new Error("Keep it to " + MAX_UNKNOWNS + " equations.");
+  const n = lines.length, decs = [];
+  const A = lines.map((l, i) => {
+    const cells = l.split(/\s+/);
+    if (cells.length !== n + 1)
+      throw new Error("Line " + (i + 1) + " has " + cells.length + " numbers; with " + n + (n === 1 ? " equation" : " equations") +
+        " each line needs " + (n + 1) + ": " + n + (n === 1 ? " coefficient" : " coefficients") + " and the right-hand side.");
+    return cells.map(c => {
+      let inp;
+      try{ inp = parseInput(c, mode); }
+      catch(e){ throw new Error("Line " + (i + 1) + ", “" + c.slice(0, 20) + "”: " + e.message); }
+      if (inp.dec && !decs.some(d => d.text === inp.text)) decs.push(inp);
+      return inp.X;
+    });
+  });
+  return {A, decs};
+}
+/* Gauss-Jordan elimination, every operation by Algorithm 3 and repeated in doubles with the same pivots.
+   A pivot is the first entry of the column whose value is not zero: with exact arithmetic no larger one is needed. */
+function solveSystem(A){
+  const n = A.length, t = tally();
+  let maxBits = 0;
+  const cell = (X, d) => { const b = fracBits(X); if (b > maxBits) maxBits = b; return {X, d}; };
+  const M = A.map(row => row.map(X => { const r = toRatio(X); return cell(reduceFraction(X[0], X[1]), nearestDouble(r[0], r[1])); }));
+  const op = (o, a, b) => cell(tracedOp(o, a.X, b.X, t).R, FLOAT_OP[o](a.d, b.d));
+  const pivots = [], snaps = [];
+  for (let k = 0; k < n; k++){
+    let pr = -1;
+    for (let i = k; i < n; i++) if (value(M[i][k].X[0]) !== ZERO){ pr = i; break; }
+    if (pr < 0) return {n, t, singular:true, col:k, pivots, snaps, maxBits, M:M.map(r => r.map(c => c.X))};
+    if (pr !== k){ const tmp = M[k]; M[k] = M[pr]; M[pr] = tmp; }
+    const piv = M[k][k];
+    pivots.push({col:k, from:pr, X:piv.X});
+    for (let j = k; j <= n; j++) M[k][j] = j === k ? {X:fromRatio(ONE, ONE), d:1} : op("div", M[k][j], piv);
+    for (let i = 0; i < n; i++){
+      if (i === k) continue;
+      const f = M[i][k];
+      if (value(f.X[0]) === ZERO) continue;                 // zero exactly: nothing to eliminate in this row
+      for (let j = k; j <= n; j++) M[i][j] = j === k ? {X:fromRatio(ZERO, ONE), d:0} : op("sub", M[i][j], op("mul", f, M[k][j]));
+    }
+    if (n <= 4) snaps.push(M.map(r => r.map(c => c.X)));
+  }
+  return {n, t, singular:false, pivots, snaps, maxBits, x:M.map(r => r[n])};
+}
+const matrixHTML = M => "<div class='matwrap'><table class='mat'>" + M.map(r => "<tr>" +
+  r.map((X, j) => "<td" + (j === r.length - 1 ? " class='rhs'" : "") + ">" + ratioHTML(X) + "</td>").join("") + "</tr>").join("") + "</table></div>";
+/* the largest relative error of the double-precision solution, as a fraction, or null when it is exact */
+function worstRelative(x){
+  let worst = null, broken = false;
+  for (const c of x){
+    if (!Number.isFinite(c.d)){ broken = true; continue; }
+    const [p, q] = toRatio(c.X), [dp, dq] = doubleToRatio(c.d);
+    let en = dp * q - p * dq; if (en < ZERO) en = -en;
+    if (en === ZERO || p === ZERO) continue;
+    const ed = dq * (p < ZERO ? -p : p);                    // |x_double − x| / |x|
+    if (!worst || en * worst[1] > worst[0] * ed) worst = [en, ed];
+  }
+  return {worst, broken};
+}
+function runLinear(){
+  const err = document.getElementById("lin-err"), box = document.getElementById("lin-out"), tallyBox = document.getElementById("lin-tally");
+  err.textContent = "";
+  let sys, r;
+  try{
+    sys = parseSystem(document.getElementById("lin-in").value, document.getElementById("decmode").value);
+    r = solveSystem(sys.A);
+  }catch(e){ err.textContent = e.message; box.innerHTML = ""; tallyBox.innerHTML = ""; return; }
+  const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span>" + v + "</span></div>";
+  const step = (title, rows, note, mark) => "<div class='step" + (mark ? " is-mark" : "") + "'><div class='step-title'>" + esc(title) + "</div><div class='step-rows'>" +
+    rows.join("") + "</div>" + (note ? "<p class='step-note'>" + esc(note) + "</p>" : "") + "</div>";
+  const out = [], n = r.n;
+  if (sys.decs.length)
+    out.push(step("Read the decimals as fractions of integers",
+      sys.decs.map(d => row("decimal", "<span class='reg'>" + decimalRowHTML(d) + "</span>")),
+      "Each decimal is read once, before the elimination, by the rule of the section above."));
+  out.push(step("The system", [row(n + " × " + n + ", with its right-hand side", matrixHTML(sys.A))],
+    "Each entry is kept as a register fraction. The bar separates the right-hand side."));
+  r.pivots.forEach((p, i) => {
+    const rows = [row("pivot", "<span class='reg wrapok'>" + ratioHTML(p.X) + " <span class='dim'>in row " + (p.from + 1) +
+      (p.from !== p.col ? ", exchanged with row " + (p.col + 1) : "") + "</span></span>")];
+    if (r.snaps[i]) rows.push(row("after the step", matrixHTML(r.snaps[i])));
+    if (n <= 4 || i === 0)
+      out.push(step("Column " + (p.col + 1), rows, i === 0
+        ? (n <= 4 ? "The pivot row is divided by the pivot, then a multiple of it is taken from every other row. Each of these is one operation of Algorithm 3."
+                  : "The pivot row is divided by the pivot, then a multiple of it is taken from every other row. The matrices in between are left out for a system this large; the other " + (n - 1) + " columns are treated in the same way.")
+        : ""));
+  });
+  if (r.singular){
+    out.push(step("Column " + (r.col + 1), [row("pivot", "<span class='dim'>every entry left in this column has the value zero</span>"),
+      row("the matrix now", matrixHTML(r.M))],
+      "The value of a register fraction is zero exactly when its numerator pair has the value zero, so this is certain and no tolerance is involved.", true));
+    box.innerHTML = out.join("") + "<div class='result'><span class='lbl'>No unique solution</span><span class='val'>the matrix is singular</span></div>" +
+      "<p class='step-note' style='padding:0 1.1rem 1rem'>The system has either no solution or infinitely many. In floating point the same column would usually hold a tiny non-zero number and the elimination would go on.</p>";
+    tallyBox.innerHTML = tallyHTML(r.t);
+    return;
+  }
+  out.push(step("Solution", r.x.map((c, i) => {
+    const [p, q] = toRatio(c.X);
+    return row("x" + (i + 1), fracHTML(c.X) + " <span class='reg'>&nbsp;= " + ratioHTML(c.X) + "</span>" +
+      "<div class='reg wrapok dim' style='margin-top:.3rem'>double: " + doubleHTML(p, q, c.d) + "</div>");
+  }), "Under each unknown is the result of the same elimination in double-precision floating point, with its exact distance from the true value.", true));
+  const w = worstRelative(r.x);
+  const verdict = w.broken ? "the double-precision elimination leaves the range of a double"
+    : w.worst ? "largest relative error in double precision: " + sciHTML(w.worst[0], w.worst[1])
+    : "double precision gives the same values here";
+  const short = r.x.map(c => fullRatio(toRatio(c.X))).join(", ");
+  box.innerHTML = out.join("") +
+    "<div class='result'><span class='lbl'>Exact solution</span><span class='val'>" +
+      (short.length <= 44 ? "(" + esc(short) + ")" : n + " unknowns, listed above") + "</span></div>" +
+    "<div class='step'><div class='step-title'>How it compares</div><div class='step-rows'>" +
+      row("against floating point", "<span class='reg wrapok'>" + verdict + "</span>") +
+      row("longest register met", "<span class='reg'>" + r.maxBits + " bits</span>") + "</div></div>";
+  tallyBox.innerHTML = tallyHTML(r.t);
 }
 
 /* ---------------- hero tape ---------------- */
@@ -1453,7 +1693,8 @@ const CHECKS = [
   {id:"diff",  what:"Differential test against an independent BigInt rational: Algorithm 3, lazy (7a)–(7d), equality, re-encoded operands; zero numerators included, and a quotient multiplied back by its divisor", n:0},
   {id:"dom",   what:"Domain: denominators (3k, −2k) with value zero are rejected; representatives of zero behave as zero; division by a value of zero is rejected", n:0},
   {id:"dec",   what:"Decimal input: p/q with q ≤ 31, rounded and truncated to 4, 6 and 9 digits, is read back as p/q; read exactly, the same digits give n/10^d", n:0},
-  {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; whole powers against repeated multiplication; variables; comparisons inside an expression against the cross-product of the integers; the trace exported as text and as LaTeX; a continued fraction, its last convergent and a sum of unit fractions give back the value; the double nearest to p/q and its exact value as a fraction", n:0}
+  {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; whole powers against repeated multiplication; variables; comparisons inside an expression against the cross-product of the integers; the trace exported as text and as LaTeX; a continued fraction, its last convergent and a sum of unit fractions give back the value; the double nearest to p/q and its exact value as a fraction", n:0},
+  {id:"lin",   what:"Linear systems and other bases: random systems of up to four equations, the solution put back into every equation with the independent rational; singular matrices recognised; the 8 × 8 Hilbert system against its known integer solution; binary and hexadecimal expansions give back p/q; the length of the registers recorded at every step", n:0},
 ];
 function renderChecks(){
   document.getElementById("checks").innerHTML = CHECKS.map(c =>
@@ -1815,6 +2056,103 @@ function runChecks(){
     finish(6, n, ok);
   }
 
+  /* 8. linear systems, other bases, register growth */
+  {
+    let n = 0, ok = true;
+    const rnd = lcg(20261222), pick = m => Number(rnd() >> 33n) % m;
+    const refRank = rows => {                               // rank by elimination in the independent rational
+      const M = rows.map(r => r.slice()); let rank = 0;
+      for (let c = 0; c < M[0].length && rank < M.length; c++){
+        let pr = -1;
+        for (let i = rank; i < M.length; i++) if (M[i][c][0] !== ZERO){ pr = i; break; }
+        if (pr < 0) continue;
+        [M[rank], M[pr]] = [M[pr], M[rank]];
+        for (let i = rank + 1; i < M.length; i++){
+          if (M[i][c][0] === ZERO) continue;
+          const f = refDiv(M[i][c], M[rank][c]);
+          for (let j = c; j < M[0].length; j++) M[i][j] = refSub(M[i][j], refMul(f, M[rank][j]));
+        }
+        rank++;
+      }
+      return rank;
+    };
+    for (let it = 0; it < 400; it++){
+      const m = 1 + pick(4), rows = [], text = [];
+      for (let i = 0; i < m; i++){
+        const row = [], cells = [];
+        for (let j = 0; j <= m; j++){
+          const p = BigInt(pick(13) - 6), q = BigInt(pick(5) + 1);
+          row.push(refNorm(p, q)); cells.push(p + "/" + q);
+        }
+        if (it % 5 === 0 && i === m - 1 && m > 1){          // a dependent last row: the matrix is singular
+          for (let j = 0; j <= m; j++){ row[j] = refAdd(rows[0][j], rows[0][j]); cells[j] = row[j][0] + "/" + row[j][1]; }
+        }
+        rows.push(row); text.push(cells.join(" "));
+      }
+      const r = solveSystem(parseSystem(text.join("\n"), "exact").A);
+      const rank = refRank(rows.map(r => r.slice(0, m)));
+      if (r.singular !== (rank < m)) ok = false;
+      n++;
+      if (!r.singular){
+        const x = r.x.map(c => toRatio(c.X));
+        for (let i = 0; i < m; i++){
+          let sum = [ZERO, ONE];
+          for (let j = 0; j < m; j++) sum = refAdd(sum, refMul(rows[i][j], x[j]));
+          if (sum[0] !== rows[i][m][0] || sum[1] !== rows[i][m][1]) ok = false;
+          n++;
+        }
+      }
+    }
+    {
+      const want = [-8n, 504n, -7560n, 46200n, -138600n, 216216n, -168168n, 51480n];
+      const r = solveSystem(parseSystem(LIN_EXAMPLES.h8, "exact").A);
+      if (r.singular || r.x.some((c, i) => { const [p, q] = toRatio(c.X); return p !== want[i] || q !== ONE; })) ok = false;
+      const w = worstRelative(r.x);
+      if (!w.worst || w.worst[0] * 1000000000000n < w.worst[1]) ok = false;       // floating point is off by more than 1e-12 here
+      if (!solveSystem(parseSystem(LIN_EXAMPLES.sing, "exact").A).singular) ok = false;
+      const small = solveSystem(parseSystem(LIN_EXAMPLES.small, "exact").A).x.map(c => fullRatio(toRatio(c.X))).join(",");
+      if (small !== "2,3,-1") ok = false;
+      n += 4;
+      const refuses = txt => { try{ parseSystem(txt, "exact"); }catch(e){ return true; } return false; };
+      for (const bad of ["", "1 2 3", "1 2\n3", "1 x | 2", "1 2 | 3\n4 5 | 6\n7 8 | 9", Array(10).join("1 1\n")]){ if (!refuses(bad)) ok = false; n++; }
+    }
+    /* other bases: the digits, with the repeating block, give back p/q */
+    for (const base of [2n, 16n]) for (let qi = 1; qi <= 70; qi++) for (let pi = -qi - 3; pi <= 2 * qi; pi += 1 + (qi > 25 ? 3 : 0)){
+      const [p, q] = refNorm(BigInt(pi), BigInt(qi)), e = decimalExpansion(p, q, 4000, base);
+      if (!e.done){ ok = false; continue; }
+      const dig = str => str ? BigInt("0x0") + [...str].reduce((a, ch) => a * base + BigInt(parseInt(ch, Number(base))), ZERO) : ZERO;
+      const s0 = e.start < 0 ? e.digits.length : e.start, pre = e.digits.slice(0, s0), per = e.digits.slice(s0);
+      let frac = [dig(pre), base ** BigInt(pre.length)];
+      if (per) frac = refAdd(frac, refNorm(dig(per), (base ** BigInt(per.length) - ONE) * base ** BigInt(pre.length)));
+      const got = refAdd([e.ip, ONE], refNorm(frac[0], frac[1]));
+      const a = p < ZERO ? -p : p;
+      if (got[0] !== a || got[1] !== q || e.neg !== (p < ZERO)) ok = false;
+      n++;
+    }
+    {
+      const h = plainText(radixHTML(1n, 10n, 2)), x = plainText(radixHTML(255n, 16n, 16)), z = plainText(radixHTML(-5n, 2n, 2));
+      if (!h.startsWith("0.0(0011)") || x !== "f.f" || z !== "-10.1") ok = false;
+      n += 3;
+    }
+    /* growth: the recorded lengths are those of the registers; the unreduced fraction has the same value */
+    for (const txt of ["1 + 1/2 + 1/3 + 1/4 + 1/5 + 1/6", "(2/3)^9 - 1/7", "a = 3/4; a × a ÷ (a + 1) - a^3"]){
+      const r = evalExpr(txt, "exact");
+      for (const st of r.steps){
+        if (st.bits !== fracBits(st.res) || st.lazyBits === null || st.lazyBits < 1) ok = false;
+        n++;
+      }
+    }
+    {
+      const A = fromRatio(3n, 2n), Z = lazyOp("pow", A, null, 20n);
+      const want = refNorm(3n ** 20n, 2n ** 20n), got = refNorm(...asRatio(Z));
+      if (got[0] !== want[0] || got[1] !== want[1]) ok = false;
+      if (lazyOp("pow", A, null, 100000n) !== null || lazyOp("add", A, null) !== null) ok = false;
+      if (growthHTML([]) !== "" || !growthHTML(evalExpr("1/2 + 1/3 + 1/4", "exact").steps).includes("<svg")) ok = false;
+      n += 3;
+    }
+    finish(7, n, ok);
+  }
+
   document.getElementById("checks-total").textContent = anyFailed
     ? "A check failed in this browser — please report it as an issue on GitHub."
     : total.toLocaleString("en-US") + " checks passed in this browser, with no discrepancies. The paper reports 7,082,503 checks from the full Python suite.";
@@ -1826,6 +2164,8 @@ buildTape();
 runEncoder();
 runTrace();
 runExpr();
+document.getElementById("lin-in").value = LIN_EXAMPLES.small;
+runLinear();
 runPair();
 drawSquares(5);
 renderChecks();
@@ -1836,7 +2176,12 @@ document.getElementById("calc-go").addEventListener("click", runTrace);
 ["fa","fb"].forEach(id => document.getElementById(id)
   .addEventListener("keydown", e => { if (e.key === "Enter") runTrace(); }));
 document.getElementById("op").addEventListener("change", runTrace);
-document.getElementById("decmode").addEventListener("change", () => { runTrace(); runExpr(); });
+document.getElementById("decmode").addEventListener("change", () => { runTrace(); runExpr(); runLinear(); });
+document.getElementById("lin-go").addEventListener("click", runLinear);
+document.getElementById("lin-ex").addEventListener("change", e => {
+  document.getElementById("lin-in").value = LIN_EXAMPLES[e.target.value] || LIN_EXAMPLES.small;
+  runLinear();
+});
 document.getElementById("calc-chain").addEventListener("click", chainResult);
 document.getElementById("calc-link").addEventListener("click", () => shareLink("calc"));
 document.getElementById("ex-link").addEventListener("click", () => shareLink("ex"));
