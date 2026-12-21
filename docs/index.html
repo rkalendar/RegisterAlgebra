@@ -18,10 +18,18 @@
     --base2:#2E41BE;          /* the a register — coefficient 2 */
     --base3:#8F5209;          /* the b register — coefficient 3 */
     --mark:#A81B34;           /* the steps where registers are evaluated and divided */
+    --tint:#F2F6F8;
+    --track:#EDF2F5;
+    --glow:rgba(46,65,190,.16);
+    color-scheme:light;
     --serif:"Spectral",Georgia,"Times New Roman",serif;
     --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
     --cond:"IBM Plex Sans Condensed","Helvetica Neue",Arial,sans-serif;
     --gap:clamp(1.5rem,4vw,2.75rem);
+  }
+  :root[data-theme="dark"]{--paper:#0F161C;--panel:#18222B;--ink:#E4EBF0;--ink-soft:#97A8B6;--rule:#2F3E4A;--base2:#93A3FF;--base3:#E3A85C;--mark:#FF8596;--tint:#1F2B35;--track:#25323D;--glow:rgba(147,163,255,.28);color-scheme:dark}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){--paper:#0F161C;--panel:#18222B;--ink:#E4EBF0;--ink-soft:#97A8B6;--rule:#2F3E4A;--base2:#93A3FF;--base3:#E3A85C;--mark:#FF8596;--tint:#1F2B35;--track:#25323D;--glow:rgba(147,163,255,.28);color-scheme:dark}
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -109,7 +117,7 @@
     font-family:var(--mono);font-size:.98rem;color:var(--ink);background:var(--panel);
     border:1px solid var(--rule);border-radius:2px;padding:.5rem .6rem;min-width:8.5rem
   }
-  input[type=text]:focus,select:focus{border-color:var(--base2);outline:none;box-shadow:0 0 0 2px rgba(46,65,190,.16)}
+  input[type=text]:focus,select:focus{border-color:var(--base2);outline:none;box-shadow:0 0 0 2px var(--glow)}
   select{min-width:11rem}
   button{
     font-family:var(--cond);font-weight:600;font-size:.86rem;letter-spacing:.06em;
@@ -132,6 +140,7 @@
   .export{display:block;width:100%;box-sizing:border-box;margin:0 0 1.2rem;font-family:var(--mono);font-size:.8rem;line-height:1.5;
     color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:2px;padding:.7rem .8rem;resize:vertical}
   .export[hidden]{display:none}
+  .theme-btn{float:right;font-family:var(--cond);font-size:.72rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;padding:.25rem .6rem;margin:0 0 .6rem 1rem}
   .matwrap{overflow-x:auto;max-width:100%}
   .mat{border-collapse:collapse;font-family:var(--mono);font-size:.84rem}
   .mat td{padding:.14rem .6rem;text-align:right;white-space:nowrap}
@@ -153,7 +162,7 @@
   .step-note{font-size:.92rem;color:var(--ink-soft);margin:0}
   .result{
     display:flex;flex-wrap:wrap;align-items:center;gap:.9rem;
-    padding:1rem 1.1rem;background:#F2F6F8;border-top:1px solid var(--rule)
+    padding:1rem 1.1rem;background:var(--tint);border-top:1px solid var(--rule)
   }
   .result .lbl{font-family:var(--cond);font-size:.76rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
   .result .val{font-family:var(--mono);font-size:1.15rem;font-weight:600;overflow-wrap:anywhere;min-width:0}
@@ -209,7 +218,7 @@
   .bars{padding:1rem 1.1rem .4rem;display:grid;gap:.3rem}
   .bar-row{display:grid;grid-template-columns:3.6rem 1fr 8.5rem;gap:.7rem;align-items:center;
     font-family:var(--mono);font-size:.8rem;color:var(--ink-soft)}
-  .bar-track{height:.55rem;background:#EDF2F5;border-radius:1px}
+  .bar-track{height:.55rem;background:var(--track);border-radius:1px}
   .bar-fill{height:100%;background:var(--base3);border-radius:1px;min-width:2px}
   .bar-row .bits{text-align:right;color:var(--ink)}
   .bar-cap{font-family:var(--cond);font-size:.78rem;color:var(--ink-soft);padding:0 1.1rem .9rem;margin:0}
@@ -223,6 +232,7 @@
 <div class="wrap">
 
 <header class="top">
+  <button id="theme" type="button" class="ghost theme-btn" title="Colour theme: follow the system, dark, or light">Theme: auto</button>
   <p class="eyebrow">Register Algebra · interactive demonstration</p>
   <h1>Every number here is <span class="n2">two</span> integers, read as <span class="n2">2a</span> + <span class="n3">3b</span>.</h1>
   <p class="lede">An integer is a pair of arbitrary-precision registers. A rational is a pair of pairs whose denominator has non-zero value; the quotient of numerator by denominator is never formed. This page runs the paper's algorithms in your browser. All arithmetic is done on <strong>BigInt</strong>; floating point is used only to draw the chart and, for contrast, in the double-precision line printed under a result.</p>
@@ -292,8 +302,8 @@
 <section>
   <div class="sec-head"><h2>Chain the operations</h2><span class="ref">§8 algorithm 3, step after step</span></div>
   <p class="sec-lede">A whole expression can be evaluated in one go. Each operation is carried out by Algorithm 3, and its reduced result, still a register fraction, is the operand of the next one; nothing is rounded between the steps. Write + − × ÷ (or * and /) and brackets, and ^ for a power with a whole exponent, as in (2/3)^5 or 2^-3; a power is computed by repeated squaring, every product by Algorithm 3. A number may be an integer, a fraction such as 3/4, or a decimal, which is read as the setting above prescribes; 0.1(6) is accepted here too. Copy link puts the example into the address of the page, so that it can be passed on.</p>
-  <p class="sec-lede">Under the exact value the page writes it out in other forms, all obtained from the two integers once the computation is over: as a decimal, in binary and in hexadecimal, as a continued fraction with its convergents, and as a sum of unit fractions. It also repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
-  <p class="sec-lede">A value can be given a name and used again, as in a = 1/3; a + a × 2. The parts are separated by semicolons and the last one gives the result. The last part may also be a comparison, such as 1/3 + 1/6 = 1/2 or 22/7 &gt; 3.14159: it is settled by cross-multiplication, as in the section above, and answered true or false. To compare a lone variable write ==, since a = … sets it. The expressions evaluated during a visit are listed under the field, and a click puts one back. Copy as text and Copy as LaTeX give the whole trace in a form that can be pasted into a note or a paper. The chart under the trace follows the length of the registers from step to step, with the reduction and without it.</p>
+  <p class="sec-lede">Under the exact value the page writes it out in other forms, all obtained from the two integers once the computation is over: as a decimal, in binary and in hexadecimal, in prime factors, as a continued fraction with its convergents, and as a sum of unit fractions. It also repeats the computation in double-precision floating point. Try 0.1 + 0.2 − 0.3: the exact value is 0, and the floating-point one is not.</p>
+  <p class="sec-lede">A value can be given a name and used again, as in a = 1/3; a + a × 2. The parts are separated by semicolons and the last one gives the result. The last part may also be a comparison, such as 1/3 + 1/6 = 1/2 or 22/7 &gt; 3.14159: it is settled by cross-multiplication, as in the section above, and answered true or false. To compare a lone variable write ==, since a = … sets it. The expressions evaluated during a visit are listed under the field, and a click puts one back. Copy as text and Copy as LaTeX give the whole trace in a form that can be pasted into a note or a paper. Nine functions stay inside the rationals and may be used anywhere in an expression: abs, floor, ceil, num and den take one value; min, max, gcd and lcm take two or more, separated by commas, as in max(1/2, 2/3) or gcd(12, 18). Inside a function a decimal is written with a point. The chart under the trace follows the length of the registers from step to step, with the reduction and without it.</p>
 
   <div class="controls">
     <div class="field wide">
@@ -758,9 +768,9 @@ function doubleHTML(p, q, x){
 const FLOAT_OP = {add:(a, b) => a + b, sub:(a, b) => a - b, mul:(a, b) => a * b, div:(a, b) => a / b};
 const writtenRows = (p, q, x) =>
   [["as a mixed number", mixedHTML(p, q)], ["as a decimal", decimalHTML(p, q)],
-   ["in binary", radixHTML(p, q, 2)], ["in hexadecimal", radixHTML(p, q, 16)], ["as a continued fraction", cfHTML(p, q)],
+   ["in binary", radixHTML(p, q, 2)], ["in hexadecimal", radixHTML(p, q, 16)], ["in prime factors", factorHTML(p, q)], ["as a continued fraction", cfHTML(p, q)],
    ["as unit fractions", unitHTML(p, q)], ["in double precision", doubleHTML(p, q, x)]].filter(r => r[1] !== null);
-const WRITTEN_NOTE = "These forms are derived from the two integers of the result after the computation is over. The decimal is their long division, and so are the binary and hexadecimal lines, with 2 or 16 in place of 10. A double keeps 53 significant bits of the binary line, so a value whose binary digits never end, such as 1/10, cannot be stored exactly. The continued fraction is the record of the Euclidean algorithm on them, and its convergents are the best approximations by fractions of smaller denominator, the ones the reading of a decimal chooses from. The unit fractions are the greedy expansion: the largest one that fits is taken each time. The double-precision line repeats the computation in binary floating point, each operand first rounded to the nearest double, and states exactly how far the outcome lies from the value above.";
+const WRITTEN_NOTE = "These forms are derived from the two integers of the result after the computation is over. The decimal is their long division, and so are the binary and hexadecimal lines, with 2 or 16 in place of 10. The prime factors are found by trial division, which is enough for the numbers that fit on a line. A double keeps 53 significant bits of the binary line, so a value whose binary digits never end, such as 1/10, cannot be stored exactly. The continued fraction is the record of the Euclidean algorithm on them, and its convergents are the best approximations by fractions of smaller denominator, the ones the reading of a decimal chooses from. The unit fractions are the greedy expansion: the largest one that fits is taken each time. The double-precision line repeats the computation in binary floating point, each operand first rounded to the nearest double, and states exactly how far the outcome lies from the value above.";
 function writtenOutHTML(p, q, x){
   const row = (k, v) => "<div class='row'><span class='k'>" + esc(k) + "</span><span class='reg wrapok'>" + v + "</span></div>";
   return "<div class='step'><div class='step-title'>The same value, written out</div><div class='step-rows'>" +
@@ -818,7 +828,7 @@ function tracedOp(op, X, Y, t){
   return {raw:[num, den], R:[cCanon(nv / g, t), cCanon(dv / g, t)]};
 }
 
-const EXPR_HELP = "Write numbers joined by + − × ÷ or ^, with brackets where needed, for example (1/3 + 1/6) × 2. A value can be named first, a = 1/3; a + 1, and the last part may be a comparison, 1/3 + 1/6 = 1/2.";
+const EXPR_HELP = "Write numbers joined by + − × ÷ or ^, with brackets where needed, for example (1/3 + 1/6) × 2. A value can be named first, a = 1/3; a + 1, and the last part may be a comparison, 1/3 + 1/6 = 1/2. The functions are " + "abs, floor, ceil, num, den, min, max, gcd and lcm" + ".";
 const EXPR_OPS = {"+":"add", "⊕":"add", "-":"sub", "−":"sub", "–":"sub", "⊖":"sub",
                   "*":"mul", "×":"mul", "·":"mul", "⊗":"mul", "/":"div", "÷":"div", ":":"div", "⊘":"div"};
 const MAX_STEPS = 12;
@@ -836,13 +846,16 @@ function parseExpr(s){
   const txt = String(s).trim();
   if (!txt) throw new Error(EXPR_HELP);
   if (txt.length > 200) throw new Error("Keep the expression under 200 characters.");
-  const all = [];
+  const all = [], ctx = [];                 // ctx: for every open bracket, whether it belongs to a function
   for (let i = 0; i < txt.length; ){
     const c = txt[i];
     if (/\s/.test(c)){ i++; continue; }
     const rest = txt.slice(i), last = all[all.length - 1], two = rest.slice(0, 2);
     const afterDiv = last && last.t === "op" && last.op === "div";
-    const m = rest.match(/^\d*[.,]\d*\(\d+\)/) || rest.match(/^\d*[.,]\d+/) || (!afterDiv && rest.match(/^\d+\/\d+(?![.,\d])/)) || rest.match(/^\d+/);
+    const inFn = ctx.length > 0 && ctx[ctx.length - 1];
+    const m = inFn                          // there a comma separates values, so only a point marks a decimal
+      ? rest.match(/^\d*\.\d*\(\d+\)/) || rest.match(/^\d*\.\d+/) || (!afterDiv && rest.match(/^\d+\/\d+(?![.\d])/)) || rest.match(/^\d+/)
+      : rest.match(/^\d*[.,]\d*\(\d+\)/) || rest.match(/^\d*[.,]\d+/) || (!afterDiv && rest.match(/^\d+\/\d+(?![.,\d])/)) || rest.match(/^\d+/);
     const w = !m && rest.match(/^[\p{L}_][\p{L}\p{N}_]*/u);
     if (m){ all.push({t:"num", text:m[0]}); i += m[0].length; }
     else if (w){
@@ -854,8 +867,11 @@ function parseExpr(s){
     else if (c === ";"){ all.push({t:";"}); i++; }
     else if (EXPR_RELS[two]){ all.push({t:"rel", rel:EXPR_RELS[two], text:two}); i += 2; }
     else if (EXPR_RELS[c]){ all.push({t:"rel", rel:EXPR_RELS[c], text:c}); i++; }
-    else if (c === "(" || c === ")"){ all.push({t:c}); i++; }
+    else if (c === "("){ ctx.push(!!(last && last.t === "name" && FUNCTIONS[last.text])); all.push({t:c}); i++; }
+    else if (c === ")"){ ctx.pop(); all.push({t:c}); i++; }
+    else if (c === "," && inFn){ all.push({t:","}); i++; }
     else if (EXPR_OPS[c]){ all.push({t:"op", op:EXPR_OPS[c]}); i++; }
+    else if (c === ",") throw new Error("A comma separates the values of a function, as in max(1/2, 2/3); it cannot stand here.");
     else throw new Error("The character “" + c + "” is not understood. " + EXPR_HELP);
   }
   const groups = [[]];
@@ -867,6 +883,7 @@ function parseExpr(s){
     if (g.length >= 2 && g[0].t === "name" && g[1].t === "rel" && g[1].text === "="){ name = g[0].text; toks = g.slice(2); }
     else if (gi < groups.length - 1)
       throw new Error("Only the last part gives the result. Each part before it must set a variable, as in a = 1/3; a + 1.");
+    if (name !== null && FUNCTIONS[name]) throw new Error("“" + name + "” is the name of a function and cannot be a variable.");
     const st = parseStatement(toks);
     if (name !== null && st.rel) throw new Error("A variable holds a value, not a comparison.");
     return {name, tree:st.tree, rel:st.rel, right:st.right};
@@ -880,7 +897,26 @@ function parseStatement(toks){
     const k = toks[pos++];
     if (!k) throw new Error("The expression stops where a value is expected.");
     if (k.t === "num") return {num:k.text};
-    if (k.t === "name") return {v:k.text};
+    if (k.t === "name"){
+      const fn = FUNCTIONS[k.text];
+      if (pos >= toks.length || toks[pos].t !== "("){
+        if (fn) throw new Error("“" + k.text + "” is a function: write " + k.text + "(…).");
+        return {v:k.text};
+      }
+      if (!fn) throw new Error("“" + k.text + "” is not a function. The functions are " + FN_LIST + ".");
+      pos++;
+      const args = [];
+      for (;;){
+        args.push(sum());
+        if (isRel()) throw new Error("A comparison cannot stand inside brackets.");
+        if (pos < toks.length && toks[pos].t === ","){ pos++; continue; }
+        if (pos >= toks.length || toks[pos].t !== ")") throw new Error("A closing bracket is missing.");
+        pos++; break;
+      }
+      if (fn.arity === 1 && args.length !== 1) throw new Error(k.text + " takes one value.");
+      if (fn.arity === 2 && (args.length < 2 || args.length > 8)) throw new Error(k.text + " takes from two to eight values, separated by commas.");
+      return {fn:k.text, args};
+    }
     if (k.t === "("){
       const e = sum();
       if (isRel()) throw new Error("A comparison cannot stand inside brackets.");
@@ -888,7 +924,8 @@ function parseStatement(toks){
       pos++; return e;
     }
     throw new Error(k.t === ")" ? "A bracket closes where a value is expected."
-      : k.t === "rel" ? "A comparison sign stands where a value is expected." : "Two operation signs stand next to each other.");
+      : k.t === "rel" ? "A comparison sign stands where a value is expected."
+      : k.t === "," ? "A comma stands where a value is expected." : "Two operation signs stand next to each other.");
   }
   function unary(){
     if (isOp("add")){ pos++; return unary(); }
@@ -931,14 +968,22 @@ function evalExpr(text, mode){
       if (!e) throw new Error("The variable “" + n.v + "” has no value yet. Set it first, as in " + n.v + " = 1/3; " + n.v + " + 1.");
       return {X:e.X, Z:e.Z, d:e.d, r:e.r, label:"<span class='dim'>" + esc(n.v) + " =</span> " + plainRatio(e.r), txt:n.v + " = " + fullRatio(e.r)};
     }
-    const L = walk(n.L), R = walk(n.R);
     const done = (X, d, Z) => {
       const r = toRatio(X), s = steps[steps.length - 1];
       s.bits = fracBits(X); s.lazyBits = Z ? fracBits(Z) : null;
       log.push({step:steps.length - 1});
       return {X, Z, d, r, label:"<span class='dim'>step " + steps.length + ":</span> " + ratioHTML(X), txt:"step " + steps.length + ": " + fullRatio(r)};
     };
-    if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable.");
+    const tooMany = () => { if (steps.length >= MAX_STEPS) throw new Error("Keep it to " + MAX_STEPS + " operations so the trace stays readable."); };
+    if (n.fn !== undefined){
+      const args = n.args.map(walk);
+      tooMany();
+      const o = applyFunction(n.fn, args, t);
+      steps.push({op:"fn", name:n.fn, args, res:o.X, how:o.how});
+      return done(o.X, o.d, o.X);
+    }
+    const L = walk(n.L), R = walk(n.R);
+    tooMany();
     if (n.op === "pow"){
       const [ep, eq] = R.r;
       if (eq !== ONE) throw new Error("An exponent must be a whole number; this one is " + ep + "/" + eq + ".");
@@ -1026,7 +1071,11 @@ function runExpr(record){
       "Each decimal is read once, before the arithmetic, by the rule of the section above. Every step below is exact for the fractions shown here."));
   if (!r.steps.length && !r.cmp)
     out.push(step("The value as a register fraction", [row("value", fracHTML(r.X))], "There is no operation to carry out."));
-  r.steps.forEach((s, i) => out.push(step("Step " + (i + 1) + " of " + r.steps.length, (s.op === "pow" ? [
+  r.steps.forEach((s, i) => out.push(step("Step " + (i + 1) + " of " + r.steps.length, (s.op === "fn" ? [
+    row("operation", "<span class='reg wrapok'>" + esc(s.name) + "(" + s.args.map(a => a.label).join(", ") + ")</span>"),
+    row("how", "<span class='reg wrapok dim'>" + esc(s.how) + "</span>"),
+    row("result", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
+  ] : s.op === "pow" ? [
     row("operation", "<span class='reg wrapok'>" + s.L.label + " &nbsp;^&nbsp; " + s.R.label + "</span>"),
     row("repeated squaring", "<span class='reg wrapok dim'>" + squaringText(s) + "</span>"),
     row("reduced", fracHTML(s.res) + " <span class='reg'>&nbsp;= " + ratioHTML(s.res) + "</span>")
@@ -1077,6 +1126,11 @@ function traceText(r){
   for (const e of r.log){
     if (e.set !== undefined){ L.push(e.set + " = " + fullRatio(e.r)); continue; }
     const s = r.steps[e.step];
+    if (s.op === "fn"){
+      L.push("Step " + (e.step + 1) + " of " + r.steps.length + ": " + s.name + "(" + s.args.map(a => a.txt).join(", ") + ")",
+             "  " + s.how, "  result: " + fracText(s.res) + " = " + fullRatio(toRatio(s.res)));
+      continue;
+    }
     L.push("Step " + (e.step + 1) + " of " + r.steps.length + ": " + s.L.txt + "  " + OP_SIGN[s.op] + "  " + s.R.txt);
     L.push(s.op === "pow" ? "  repeated squaring: " + squaringText(s) : "  raw, formula " + OP_FORMULA[s.op] + ": " + fracText(s.raw));
     L.push("  reduced: " + fracText(s.res) + " = " + fullRatio(toRatio(s.res)));
@@ -1108,7 +1162,9 @@ function traceLatex(r){
   for (const e of r.log){
     if (e.set !== undefined){ rows.push(texName(e.set) + " &= " + texRatio(e.r)); continue; }
     const s = r.steps[e.step], res = texFrac(s.res) + " = " + texRatio(toRatio(s.res));
-    rows.push(s.op === "pow"
+    rows.push(s.op === "fn"
+      ? "\\operatorname{" + s.name + "}\\left(" + s.args.map(a => texRatio(a.r)).join(",\\ ") + "\\right) &= " + res
+      : s.op === "pow"
       ? "\\left(" + texRatio(s.L.r) + "\\right)^{" + s.n + "} &= " + res + " && \\text{repeated squaring, (7c)}"
       : texArg(s.L.r) + " " + TEX_OP[s.op] + " " + texArg(s.R.r) + " &= " + texFrac(s.raw) + " = " + res + " && \\text{" + OP_FORMULA[s.op] + "}");
   }
@@ -1158,6 +1214,134 @@ function loadFromLink(){
   if (LINK_OPS.includes(q.get("op"))) document.getElementById("op").value = q.get("op");
   put("fa", q.get("a"), 130); put("fb", q.get("b"), 130); put("ex-in", q.get("e"), 200);
   return q.has("e") ? "ex-in" : (q.has("a") || q.has("b")) ? "fa" : null;
+}
+
+/* ---------------- functions inside an expression ---------------- */
+/* All of them stay inside the rationals. They work on the evaluated integers of the reduced fraction,
+   so they are integer operations and nothing is rounded. */
+const FUNCTIONS = {abs:{arity:1}, floor:{arity:1}, ceil:{arity:1}, num:{arity:1}, den:{arity:1},
+                   min:{arity:2}, max:{arity:2}, gcd:{arity:2}, lcm:{arity:2}};
+const FN_LIST = "abs, floor, ceil, num, den, min, max, gcd and lcm";
+const absBig = n => n < ZERO ? -n : n;
+function applyFunction(name, args, t){
+  const enc = (p, q) => [cCanon(p, t), cCanon(q, t)];
+  const ratioOf = a => { cValue(a.X[0], t); cValue(a.X[1], t); return a.r; };          // reduced, denominator > 0
+  const whole = v => nearestDouble(v, ONE);
+  if (FUNCTIONS[name].arity === 1){
+    const a = args[0], [p, q] = ratioOf(a);
+    if (name === "abs") return {X:enc(absBig(p), q), d:Math.abs(a.d), how:"the numerator pair is evaluated and its sign is dropped"};
+    if (name === "num") return {X:enc(p, ONE), d:whole(p), how:"the numerator of the reduced fraction, taken as an integer"};
+    if (name === "den") return {X:enc(q, ONE), d:whole(q), how:"the denominator of the reduced fraction, taken as an integer"};
+    t.DIV += 1; t.MOD += 1;
+    const r = ((p % q) + q) % q, fl = (p - r) / q;                                     // p = q·fl + r, 0 <= r < q
+    if (name === "floor") return {X:enc(fl, ONE), d:Math.floor(a.d), how:"numerator and denominator are divided with remainder: the largest integer not above the value"};
+    return {X:enc(r === ZERO ? fl : fl + ONE, ONE), d:Math.ceil(a.d), how:"numerator and denominator are divided with remainder: the smallest integer not below the value"};
+  }
+  if (name === "min" || name === "max"){
+    let best = args[0];
+    for (const a of args.slice(1)){
+      const v1 = cValue(cRegMul(a.X[0], best.X[1], t), t), v2 = cValue(cRegMul(best.X[0], a.X[1], t), t);
+      const flip = (value(a.X[1]) < ZERO) !== (value(best.X[1]) < ZERO);
+      const less = flip ? v1 > v2 : v1 < v2;                                           // a < best
+      const more = flip ? v1 < v2 : v1 > v2;
+      if (name === "min" ? less : more) best = a;
+    }
+    return {X:reduceFraction(best.X[0], best.X[1]), d:Math[name](...args.map(a => a.d)),
+            how:"the values are compared by cross-multiplication, as in a comparison; nothing is divided"};
+  }
+  /* gcd and lcm of fractions: over the common denominator q1·q2 they are those of the two numerators */
+  let [p, q] = ratioOf(args[0]);
+  for (const a of args.slice(1)){
+    const [p2, q2] = ratioOf(a);
+    const x = absBig(p * q2), y = absBig(p2 * q);
+    t.MUL += 3;
+    const g = cGcd(x, y, t);
+    let num = g;
+    if (name === "lcm"){ num = g === ZERO ? ZERO : x / g * y; t.MUL += 1; t.DIV += 1; }
+    const den = q * q2, c = gcd(num, den) || ONE;
+    p = num / c; q = den / c;
+  }
+  return {X:enc(p, q), d:nearestDouble(p, q), how:name === "gcd"
+    ? "the largest number of which every value is a whole multiple: gcd(p₁/q₁, p₂/q₂) = gcd(p₁q₂, p₂q₁) / (q₁q₂); for integers it is the usual gcd"
+    : "the smallest number that is a whole multiple of every value: lcm(p₁/q₁, p₂/q₂) = lcm(p₁q₂, p₂q₁) / (q₁q₂); for integers it is the usual lcm"};
+}
+
+/* ---------------- prime factors ---------------- */
+const SMALL_PRIMES = (() => {
+  const N = 10000, sieve = new Uint8Array(N + 1), out = [];
+  for (let i = 2; i <= N; i++){ if (sieve[i]) continue; out.push(i); for (let j = i * i; j <= N; j += i) sieve[j] = 1; }
+  return out;
+})();
+const MR_PROVEN = 3317044064679887385961981n;             // below this, the thirteen bases used decide primality
+function modPow(b, e, m){ let r = ONE; b %= m; while (e > ZERO){ if (e & ONE) r = r * b % m; b = b * b % m; e >>= ONE; } return r; }
+function isPrimeMR(n){                                    // n odd, above the small primes
+  let d = n - ONE, s = 0;
+  while ((d & ONE) === ZERO){ d >>= ONE; s++; }
+  for (const a of SMALL_PRIMES.slice(0, 13)){
+    let x = modPow(BigInt(a), d, n);
+    if (x === ONE || x === n - ONE) continue;
+    let comp = true;
+    for (let i = 1; i < s; i++){ x = x * x % n; if (x === n - ONE){ comp = false; break; } }
+    if (comp) return false;
+  }
+  return true;
+}
+/* n >= 2. Returns the prime factors found, a composite left unsplit (or 1), and whether a large prime is only probable. */
+function factorize(n){
+  const f = [];
+  let rest = n, bound;
+  if (n < (ONE << 53n)){                                  // machine integers: trial division up to two million
+    let m = Number(n), d = 2;
+    bound = 2000000;
+    while (d * d <= m && d <= bound){
+      if (m % d === 0){ let e = 0; while (m % d === 0){ m /= d; e++; } f.push([BigInt(d), e]); }
+      d += d === 2 ? 1 : 2;
+    }
+    rest = BigInt(m);
+  } else {                                                // long integers: the primes up to ten thousand
+    bound = 10000;
+    for (const pr of SMALL_PRIMES){
+      const P = BigInt(pr);
+      if (rest % P === ZERO){ let e = 0; while (rest % P === ZERO){ rest /= P; e++; } f.push([P, e]); }
+      if (rest === ONE) break;
+    }
+  }
+  let composite = ONE, probable = false;
+  if (rest > ONE){
+    if (rest < BigInt(bound) * BigInt(bound) || isPrimeMR(rest)){ f.push([rest, 1]); probable = rest >= MR_PROVEN; }
+    else composite = rest;
+  }
+  return {f, composite, probable};
+}
+function factorHTML(p, q){
+  const a = absBig(p);
+  if (a === ZERO || (a === ONE && q === ONE) || a.toString().length > 40 || q.toString().length > 40) return null;
+  let prob = false, left = false, prime = false;
+  const part = (n, bracket) => {
+    if (n === ONE) return "1";
+    const r = factorize(n), items = r.f.map(([pr, e]) => pr + (e > 1 ? "<sup>" + e + "</sup>" : ""));
+    if (r.composite !== ONE){ items.push(r.composite.toString()); left = true; }
+    if (r.probable) prob = true;
+    if (items.length === 1 && r.f.length === 1 && r.f[0][1] === 1) prime = true;
+    return bracket && items.length > 1 ? "(" + items.join(" × ") + ")" : items.join(" × ");
+  };
+  const top = part(a, false), body = (p < ZERO ? "−" : "") + top + (q > ONE ? " / " + part(q, true) : "");
+  const notes = [];
+  if (q === ONE && prime) notes.push("a prime");
+  if (left) notes.push("the last factor is composite and was not split");
+  if (prob) notes.push("the largest factor is prime with overwhelming probability, not proved");
+  return body + (notes.length ? " <span class='dim'>(" + notes.join("; ") + ")</span>" : "");
+}
+
+/* ---------------- colour theme ---------------- */
+const THEMES = ["auto", "dark", "light"];
+let theme = "auto";
+function setTheme(t, keep){
+  theme = THEMES.includes(t) ? t : "auto";
+  const root = document.documentElement;
+  if (root && root.setAttribute){ if (theme === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", theme); }
+  document.getElementById("theme").textContent = "Theme: " + theme;
+  if (keep) try{ localStorage.setItem("ra-theme", theme); }catch(e){}
 }
 
 /* ---------------- other bases ---------------- */
@@ -1694,7 +1878,7 @@ const CHECKS = [
   {id:"dom",   what:"Domain: denominators (3k, −2k) with value zero are rejected; representatives of zero behave as zero; division by a value of zero is rejected", n:0},
   {id:"dec",   what:"Decimal input: p/q with q ≤ 31, rounded and truncated to 4, 6 and 9 digits, is read back as p/q; read exactly, the same digits give n/10^d", n:0},
   {id:"expr",  what:"Expressions and written-out results: random bracketed expressions against the independent rational; a decimal expansion with its repeating block gives back p/q, also when typed in as 0.1(6); the order of two fractions, negative denominators included; whole powers against repeated multiplication; variables; comparisons inside an expression against the cross-product of the integers; the trace exported as text and as LaTeX; a continued fraction, its last convergent and a sum of unit fractions give back the value; the double nearest to p/q and its exact value as a fraction", n:0},
-  {id:"lin",   what:"Linear systems and other bases: random systems of up to four equations, the solution put back into every equation with the independent rational; singular matrices recognised; the 8 × 8 Hilbert system against its known integer solution; binary and hexadecimal expansions give back p/q; the length of the registers recorded at every step", n:0},
+  {id:"lin",   what:"Linear systems and other bases: random systems of up to four equations, the solution put back into every equation with the independent rational; singular matrices recognised; the 8 × 8 Hilbert system against its known integer solution; binary and hexadecimal expansions give back p/q; the length of the registers recorded at every step; the functions against the independent rational; prime factors multiply back to the number", n:0},
 ];
 function renderChecks(){
   document.getElementById("checks").innerHTML = CHECKS.map(c =>
@@ -2150,6 +2334,54 @@ function runChecks(){
       if (growthHTML([]) !== "" || !growthHTML(evalExpr("1/2 + 1/3 + 1/4", "exact").steps).includes("<svg")) ok = false;
       n += 3;
     }
+    /* functions */
+    {
+      const val = txt => fullRatio(toRatio(evalExpr(txt, "exact").X));
+      for (const [txt, want] of [["abs(-3/4)", "3/4"], ["abs(1/-2)", "1/2"], ["floor(7/2)", "3"], ["floor(-7/2)", "-4"], ["ceil(7/2)", "4"], ["ceil(-7/2)", "-3"],
+          ["floor(6/3)", "2"], ["ceil(6/3)", "2"], ["num(6/-8)", "-3"], ["den(6/-8)", "4"], ["min(1/2, 1/3, 2/5)", "1/3"], ["max(1/2, 1/3, 2/5)", "1/2"],
+          ["max(1/-2, 1/-3)", "-1/3"], ["gcd(12, 18)", "6"], ["lcm(4, 6)", "12"], ["gcd(1/2, 1/3)", "1/6"], ["lcm(1/2, 1/3)", "1"], ["gcd(0, 5)", "5"],
+          ["gcd(0, 0)", "0"], ["lcm(0, 5)", "0"], ["gcd(-12, 18, 30)", "6"], ["lcm(2, 3, 4)", "12"], ["max(1.5, 2.25)", "9/4"], ["abs(1/3 - 1/2) × 6", "1"],
+          ["x = 7/3; floor(x) + (x - floor(x))", "7/3"], ["max(abs(-2), min(3, 4))", "3"], ["2^floor(5/2)", "4"], ["min(0.1(6), 1/6)", "1/6"], ["max(1,2)", "2"], ["max((1,5), 1.25)", "3/2"]]){
+        if (val(txt) !== want) ok = false;
+        n++;
+      }
+      for (let i = 0; i < 1500; i++){
+        const p1 = BigInt(pick(61) - 30), q1 = BigInt(pick(12) + 1), p2 = BigInt(pick(61) - 30), q2 = BigInt(pick(12) + 1);
+        const A = refNorm(p1, q1), B = refNorm(p2, q2), a = "(" + p1 + "/" + q1 + ")", b = "(" + p2 + "/" + q2 + ")";
+        const fl = (A[0] - ((A[0] % A[1]) + A[1]) % A[1]) / A[1];
+        const lt = A[0] * B[1] < B[0] * A[1];
+        const g = refNorm(gcd(absBig(A[0] * B[1]), absBig(B[0] * A[1])), A[1] * B[1]);
+        const [gp, gq] = toRatio(evalExpr("gcd(" + a + ", " + b + ")", "exact").X), [lp, lq] = toRatio(evalExpr("lcm(" + a + ", " + b + ")", "exact").X);
+        if (val("floor" + a) !== fl.toString() || val("ceil" + a) !== (A[0] % A[1] === ZERO ? fl : fl + ONE).toString()) ok = false;
+        if (val("min(" + a + ", " + b + ")") !== fullRatio(lt ? A : B) || val("max(" + a + ", " + b + ")") !== fullRatio(lt ? B : A)) ok = false;
+        if (gp !== g[0] || gq !== g[1]) ok = false;
+        const prod = refMul(refNorm(gp, gq), refNorm(lp, lq)), want = refMul(refNorm(absBig(A[0]), A[1]), refNorm(absBig(B[0]), B[1]));
+        if (prod[0] !== want[0] || prod[1] !== want[1]) ok = false;                     // gcd · lcm = |a · b|
+        n += 6;
+      }
+      const refuses = txt => { try{ evalExpr(txt, "exact"); }catch(e){ return true; } return false; };
+      for (const bad of ["abs", "abs()", "abs(1, 2)", "max(1)", "foo(1)", "abs = 2", "min(1, )", "1, 2", "max(1 = 1, 2)", "floor(1/0)",
+          "max(1, 2, 3, 4, 5, 6, 7, 8, 9)"]){ if (!refuses(bad)) ok = false; n++; }
+      const r = evalExpr("max(1/2, 2/3) - floor(7/2)", "nearest"), T = traceText(r), X = traceLatex(r);
+      if (!T.includes("Step 1 of 3: max(1/2, 2/3)") || !X.includes("\\operatorname{floor}\\left(\\frac{7}{2}\\right) &= ") || /<\/?[a-z]/.test(T)) ok = false;
+      n += 3;
+    }
+    /* prime factors */
+    for (let i = 0; i < 600; i++){
+      const N = i < 300 ? BigInt(2 + i) : (rnd() >> 24n) + 2n, r = factorize(N);
+      let prod = r.composite;
+      for (const [pr, e] of r.f) prod *= pr ** BigInt(e);
+      if (prod !== N || r.f.some(([pr]) => pr > 3n && (pr % 2n === ZERO || pr % 3n === ZERO))) ok = false;
+      n++;
+    }
+    {
+      const flat = N => { const r = factorize(N); return r.f.map(([pr, e]) => pr + "^" + e).join(" ") + (r.composite !== ONE ? " c" + r.composite : ""); };
+      if (flat(600851475143n) !== "71^1 839^1 1471^1 6857^1" || flat(2305843009213693951n) !== "2305843009213693951^1") ok = false;
+      if (flat(1024n) !== "2^10" || flat(2147483647n * 2305843009213693951n) !== " c4951760154835678088235319297") ok = false;
+      if (plainText(factorHTML(32n, 243n)) !== "2^5 / 3^5" || plainText(factorHTML(-12n, 35n)) !== "−2^2 × 3 / (5 × 7)") ok = false;
+      if (factorHTML(1n, 1n) !== null || factorHTML(0n, 1n) !== null || plainText(factorHTML(97n, 1n)) !== "97 (a prime)" || plainText(factorHTML(1n, 8n)) !== "1 / 2^3") ok = false;
+      n += 8;
+    }
     finish(7, n, ok);
   }
 
@@ -2163,6 +2395,8 @@ const linked = loadFromLink();
 buildTape();
 runEncoder();
 runTrace();
+{ let t = "auto"; try{ t = localStorage.getItem("ra-theme") || "auto"; }catch(e){} setTheme(t, false); }
+document.getElementById("theme").addEventListener("click", () => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length], true));
 runExpr();
 document.getElementById("lin-in").value = LIN_EXAMPLES.small;
 runLinear();

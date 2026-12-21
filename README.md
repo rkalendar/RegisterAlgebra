@@ -176,7 +176,7 @@ transcription of the algorithms, not `rau.py`.
 | Solve a linear system | Gaussian elimination by Algorithm 3 on a system of up to eight equations, with the same elimination repeated in double precision. On the 8 × 8 Hilbert matrix floating point is off by about 10⁻⁸ in relative terms; the exact solution is the integers it should be. A singular matrix is recognised with certainty |
 | The representative matters | Non-canonical pairs, normalisation in register space, and the growth of the raw product |
 | Why reduction is not optional | Register size of a harmonic sum with and without reduction |
-| Checks running in this page | A reduced version of the validation, about 538,000 checks, run in the visitor's browser |
+| Checks running in this page | A reduced version of the validation, about 548,000 checks, run in the visitor's browser |
 
 A decimal typed into the page is read by the rule of the
 [previous section](#decimal-input), or exactly as written if that is selected.
@@ -198,6 +198,9 @@ Under an exact result the page writes the value out in other forms:
 - **the binary and hexadecimal expansions**, by the same long division with 2
   or 16 in place of 10: 1/10 is `0.0(0011)` in binary, which is why a double
   cannot hold it;
+- **the prime factors** of numerator and denominator, 32/243 as `2^5 / 3^5`,
+  for numbers of up to 40 digits. They are found by trial division; a large
+  composite factor that it does not reach is shown unsplit;
 - **a mixed number and a sum of unit fractions**, where they apply: 17/5 is
   `3 + 2/5` and `3 + 1/3 + 1/15`. The unit fractions are the greedy expansion and
   are left out when it runs past eight terms;
@@ -217,6 +220,16 @@ variable write `==`. Nothing of the list of earlier expressions is stored once
 the page is closed. **Copy as text** and **Copy as LaTeX** put the whole trace,
 with the registers of every step, on the clipboard and into a box under the
 field; the LaTeX is an `align*` block and needs `amsmath`.
+
+Nine functions stay inside the rationals and may be used anywhere in an
+expression: `abs`, `floor`, `ceil`, `num` and `den` take one value; `min`,
+`max`, `gcd` and `lcm` take two or more, separated by commas. For fractions
+`gcd(1/2, 1/3)` is 1/6, the largest number of which both are whole multiples,
+and `lcm(1/2, 1/3)` is 1. Inside a function a decimal is written with a point,
+since the comma separates the values.
+
+The page follows the colour scheme of the system; the button at the top
+switches between that, dark and light, and the choice is kept in the browser.
 
 Under the trace of an expression a chart follows the length of the longest
 register from step to step, once with the reduction of Algorithm 3 and once by
